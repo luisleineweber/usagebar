@@ -1,3 +1,4 @@
+import { ResetSchedule } from "@/components/reset-schedule"
 import { ProviderCard } from "@/components/provider-card"
 import { SurfacePinWidget } from "@/components/surface-pin-widget"
 import { Button } from "@/components/ui/button"
@@ -54,6 +55,12 @@ export function OverviewPage({
   return (
     <div>
       <SurfacePinWidget pins={surfacePins} plugins={plugins} displayMode={displayMode} />
+      <ResetSchedule
+        plugins={plugins}
+        displayMode={displayMode}
+        resetTimerDisplayMode={resetTimerDisplayMode}
+        timeFormatMode={timeFormatMode}
+      />
       {plugins.map((plugin, index) => (
         <ProviderCard
           key={plugin.meta.id}
