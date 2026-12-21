@@ -47,6 +47,7 @@ mod setup_commands;
 mod taskbar_theme;
 #[cfg(not(test))]
 mod tray;
+pub mod forecast;
 pub mod usage_storage;
 #[cfg(target_os = "macos")]
 mod webkit_config;
