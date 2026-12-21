@@ -118,6 +118,36 @@ pub fn configure(path: &Path, exe: &Path, agent: Agent, action: Action) -> io::R
     Ok(true)
 }
 
+/// Read the live store on each invocation so a disabled hook cannot collect events.
+pub fn dispatch(dir: &Path, name: &str, stdin: impl Read) -> io::Result<()> {
+    let agent = match name {
+        "claude" => Agent::ClaudeCode,
+        "codex" => Agent::Codex,
+        _ => return Ok(()),
+    };
+    let bytes = match fs::read(dir.join("settings.json")) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        result => result?,
+    };
+    let settings: Value = serde_json::from_slice(&bytes)?;
+    let consent = &settings["agentMonitor"];
+    if consent[name].as_bool() != Some(true) {
+        return Ok(());
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?;
+    receive(
+        &dir.join("agent-sessions.json"),
+        agent,
+        stdin,
+        now.as_millis() as u64,
+        consent["allowDirectory"].as_bool() == Some(true),
+        24 * 60 * 60 * 1000,
+    )?;
+    Ok(())
+}
+
 pub fn receive(
     path: &Path,
     agent: Agent,

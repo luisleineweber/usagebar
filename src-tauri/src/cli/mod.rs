@@ -8,7 +8,7 @@ use std::time::Duration;
 use args::{Command, CommonArgs, ParsedArgs};
 use time::OffsetDateTime;
 
-const APP_IDENTIFIER: &str = "com.sunstory.usagebar";
+pub const APP_IDENTIFIER: &str = "com.sunstory.usagebar";
 
 #[derive(Debug, PartialEq, Eq)]
 enum CliError {

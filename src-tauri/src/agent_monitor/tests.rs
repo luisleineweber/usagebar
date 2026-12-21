@@ -1,3 +1,23 @@
+#[test]
+fn dispatch_checks_current_consent_before_reading_input() {
+    let dir = file().with_extension("dir");
+    fs::create_dir(&dir).unwrap();
+    let settings = dir.join("settings.json");
+    let snapshot = dir.join("agent-sessions.json");
+    dispatch(&dir, "claude", &b"invalid"[..]).unwrap();
+    fs::write(&settings, r#"{"agentMonitor":{"claude":true}}"#).unwrap();
+    dispatch(&dir, "codex", &b"invalid"[..]).unwrap();
+    assert!(!snapshot.exists());
+    dispatch(&dir, "claude", CLAUDE.as_bytes()).unwrap();
+    let saved = fs::read_to_string(&snapshot).unwrap();
+    assert!(!saved.contains("private"));
+    assert!(!saved.contains("secret"));
+    assert_eq!(Monitor::load(&snapshot).unwrap().sessions().count(), 1);
+    fs::write(&settings, r#"{"agentMonitor":{"claude":false}}"#).unwrap();
+    dispatch(&dir, "claude", &b"invalid"[..]).unwrap();
+    assert_eq!(fs::read_to_string(&snapshot).unwrap(), saved);
+}
+
 use super::{hooks::*, *};
 use std::{fs, path::PathBuf};
 const CLAUDE: &str = r#"{"session_id":"abc","cwd":"C:\\private\\demo","transcript_path":"secret","permission_mode":"default","hook_event_name":"UserPromptSubmit","prompt":"secret"}"#;
