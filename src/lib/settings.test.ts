@@ -88,10 +88,11 @@ describe("settings", () => {
     })
   })
 
-  it("uses a readable green accent on light surfaces", () => {
+  it("uses readable green and blue accents on light surfaces", () => {
     expect(getDisplayAccentColor("#bfff00", false)).toBe("#15803d")
     expect(getDisplayAccentColor("#bfff00", true)).toBe("#bfff00")
-    expect(getDisplayAccentColor("#86c5ff", false)).toBe("#86c5ff")
+    expect(getDisplayAccentColor("#86c5ff", false)).toBe("#4189c6")
+    expect(getDisplayAccentColor("#86c5ff", true)).toBe("#86c5ff")
   })
 
   it("sanitizes stored settings", async () => {

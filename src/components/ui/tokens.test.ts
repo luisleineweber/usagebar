@@ -81,7 +81,7 @@ describe.each([
     expect(contrast(color(tone), tint)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it.each(SURFACES.flatMap((s) => ["ring", "control-border"].map((t) => [t, s])))(
+  it.each(SURFACES.flatMap((s) => ["ring", "control-border", "page-accent"].map((t) => [t, s])))(
     "keeps %s visible on %s",
     (token, surface) => {
       expect(contrast(color(token), color(surface))).toBeGreaterThanOrEqual(3)
