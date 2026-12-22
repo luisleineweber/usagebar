@@ -32,33 +32,31 @@ const region = (name: RegExp) => {
 }
 
 describe("AnalyticsView states", () => {
-  it("shows a first load, a refresh and an error as different states", async () => {
-    const { rerender, onRetry } = renderView({ status: "loading" })
+  it("shows no reports during the first load", () => {
+    const { container } = renderView({ status: "loading" })
     expect(screen.getByText("Loading analytics")).toBeVisible()
+    expect(container.querySelector("section")).toBeNull()
+  })
 
-    const props = { query: analyticsQuery, onQueryChange: vi.fn(), onRetry }
-    rerender(
-      <AnalyticsView
-        {...props}
-        state={{ status: "ready", data: analyticsData, refreshing: true }}
-      />
-    )
+  it("keeps the reports visible during a refresh", () => {
+    const { container } = renderView({ status: "ready", data: analyticsData, refreshing: true })
     expect(screen.getByText("Updating")).toBeVisible()
+    expect(container.querySelectorAll("section[aria-labelledby]")).toHaveLength(7)
+  })
 
-    rerender(
-      <AnalyticsView
-        {...props}
-        state={{ status: "error", message: "history failed", data: analyticsData }}
-      />
-    )
-    expect(screen.getByRole("alert")).toHaveTextContent(/history failed.*Showing the reports from/)
-    expect(screen.getAllByRole("region")).toHaveLength(7)
+  it("keeps the last reports below a failed refresh", () => {
+    renderView({ status: "error", message: "history failed", data: analyticsData })
+    expect(screen.getByText("history failed")).toBeVisible()
+    expect(screen.getByText(/Showing the reports from/)).toBeVisible()
     expect(region(/how much did i use/i).getByText("97,310,000")).toBeVisible()
+  })
+
+  it("shows only the error and a retry when nothing was loaded", async () => {
+    const { container, onRetry } = renderView({ status: "error", message: "down", data: null })
+    expect(screen.getByRole("alert")).toHaveTextContent("down")
+    expect(container.querySelector("section")).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "Try again" }))
     expect(onRetry).toHaveBeenCalledOnce()
-
-    rerender(<AnalyticsView {...props} state={{ status: "error", message: "down", data: null }} />)
-    expect(screen.queryByRole("region")).not.toBeInTheDocument()
   })
 
   it("does not call an empty range zero", async () => {

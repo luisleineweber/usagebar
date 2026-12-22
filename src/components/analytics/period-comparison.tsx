@@ -142,7 +142,11 @@ function Comparison({
         rows={days}
         getRowKey={(day) => String(day.index)}
         columns={[
-          { id: "day", header: "Day", cell: dayName },
+          {
+            id: "day",
+            header: "Day",
+            cell: (day) => <span className="whitespace-nowrap">{dayName(day)}</span>,
+          },
           {
             id: "current",
             header: currentLabel,
