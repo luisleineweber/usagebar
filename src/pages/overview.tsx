@@ -1,9 +1,25 @@
-import { ProviderCard } from "@/components/provider-card"
+import type { ReactNode } from "react"
+
+import { AttentionSection } from "@/components/overview/attention-section"
+import { CapacityRow } from "@/components/overview/capacity-row"
+import { RecommendationSection } from "@/components/overview/recommendation-section"
+import { ResetSchedule } from "@/components/reset-schedule"
 import { SurfacePinWidget } from "@/components/surface-pin-widget"
-import { Button } from "@/components/ui/button"
+import { SectionHeader } from "@/components/ui/section-header"
+import { EmptyState, LoadingState } from "@/components/ui/state-message"
 import type { DisplayPluginState } from "@/hooks/app/use-app-plugin-views"
+import { useNowTicker } from "@/hooks/use-now-ticker"
+import { selectAttention, selectCapacity } from "@/lib/overview-presentation"
+import { providerInstanceKey } from "@/lib/provider-instance"
+import type { AccountLabels, HorizonChoice } from "@/lib/recommendation-presentation"
+import type { RecommendationReceipt } from "@/lib/recommendation-receipt"
+import { formatResetAbsoluteLabel, formatResetRelativeLabel } from "@/lib/reset-tooltip"
 import type { DisplayMode, ResetTimerDisplayMode, SurfacePin, TimeFormatMode } from "@/lib/settings"
 import { openSettingsWindow } from "@/lib/settings-window"
+import { upcomingResets } from "@/lib/upcoming-resets"
+import { useAppUiStore } from "@/stores/app-ui-store"
+
+const NO_ACCOUNT_LABELS: AccountLabels = new Map()
 
 interface OverviewPageProps {
   plugins: DisplayPluginState[]
@@ -14,6 +30,12 @@ interface OverviewPageProps {
   timeFormatMode?: TimeFormatMode
   onResetTimerDisplayModeToggle?: () => void
   surfacePins?: SurfacePin[]
+  /** Result of the Rust engine. Without it, the overview shows no recommendation. */
+  recommendation?: RecommendationReceipt | null
+  onRecommendationHorizonChange?: (horizon: HorizonChoice) => void
+  accountLabels?: AccountLabels
+  /** Agent activity block, including its own section and heading. */
+  agentActivity?: ReactNode
 }
 
 export function OverviewPage({
@@ -25,63 +47,96 @@ export function OverviewPage({
   timeFormatMode,
   onResetTimerDisplayModeToggle,
   surfacePins = [],
+  recommendation,
+  onRecommendationHorizonChange,
+  accountLabels = NO_ACCOUNT_LABELS,
+  agentActivity,
 }: OverviewPageProps) {
+  const nowMs = useNowTicker({ enabled: plugins.length > 0, intervalMs: 10_000 })
+  const setActiveView = useAppUiStore((state) => state.setActiveView)
+
   if (plugins.length === 0 && !hasResolvedViews) {
-    return (
-      <div role="status" className="px-4 py-10 text-center text-sm text-muted-foreground">
-        Loading providers...
-      </div>
-    )
+    return <LoadingState label="Loading providers..." />
   }
 
   if (plugins.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-        <p className="text-sm text-muted-foreground">No active providers yet.</p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
+      <EmptyState
+        title="No active providers yet."
+        description="Connect a provider to see its limits here."
+        action={{
+          label: "Set up a provider",
+          onClick: () => {
             openSettingsWindow({ tab: "providers" }).catch(console.error)
-          }}
-        >
-          Set up a provider
-        </Button>
-      </div>
+          },
+        }}
+      />
     )
   }
 
+  const providers = plugins.map((plugin) => ({
+    plugin,
+    capacity: selectCapacity(plugin, displayMode, nowMs),
+  }))
+  const attention = selectAttention(providers)
+  // The attention section already says this, with the same reset times.
+  const repeatsAttention =
+    attention.allExhausted !== null && recommendation?.outcome === "allExhausted"
+
+  const openable = new Set(plugins.filter((p) => !p.hiddenFromNav).map((p) => p.meta.id))
+  const openProvider = (providerId: string) =>
+    openable.has(providerId) ? () => setActiveView(providerId) : undefined
+
+  const resetText = (resetsAt: string) =>
+    resetTimerDisplayMode === "absolute"
+      ? formatResetAbsoluteLabel(nowMs, resetsAt, timeFormatMode)
+      : formatResetRelativeLabel(nowMs, resetsAt)
+
   return (
-    <div>
-      <SurfacePinWidget pins={surfacePins} plugins={plugins} displayMode={displayMode} />
-      {plugins.map((plugin, index) => (
-        <ProviderCard
-          key={plugin.meta.id}
-          name={plugin.meta.name}
-          iconUrl={plugin.meta.iconUrl}
-          darkIconUrl={plugin.meta.darkIconUrl}
-          iconColorMode={plugin.meta.iconColorMode}
-          iconAspectRatio={plugin.meta.iconAspectRatio}
-          brandColor={plugin.meta.brandColor}
-          plan={plugin.data?.plan ?? plugin.lastSettledData?.plan}
-          showSeparator={index < plugins.length - 1}
-          loading={plugin.loading}
-          error={plugin.error}
-          stale={Boolean(plugin.error && (plugin.data || plugin.lastSettledData))}
-          errorCategory={plugin.errorCategory}
-          lines={plugin.data?.lines ?? plugin.lastSettledData?.lines ?? []}
-          skeletonLines={plugin.meta.lines}
-          lastManualRefreshAt={plugin.lastManualRefreshAt}
-          lastUpdatedAt={plugin.lastSuccessAt}
-          status={plugin.status}
-          onRetry={onRetryPlugin ? () => onRetryPlugin(plugin.meta.id) : undefined}
-          scopeFilter="overview"
-          displayMode={displayMode}
-          resetTimerDisplayMode={resetTimerDisplayMode}
-          timeFormatMode={timeFormatMode}
-          onResetTimerDisplayModeToggle={onResetTimerDisplayModeToggle}
+    <div className="space-y-4 pb-2">
+      <AttentionSection attention={attention} resetText={resetText} openProvider={openProvider} />
+      {recommendation && !repeatsAttention ? (
+        <RecommendationSection
+          receipt={recommendation}
+          plugins={plugins}
+          accountLabels={accountLabels}
+          nowMs={nowMs}
+          openProvider={openProvider}
+          onHorizonChange={onRecommendationHorizonChange}
         />
-      ))}
+      ) : null}
+      <section aria-labelledby="overview-capacity">
+        <SectionHeader id="overview-capacity" title="Capacity" />
+        <SurfacePinWidget pins={surfacePins} plugins={plugins} displayMode={displayMode} />
+        <ul className="-mx-2 mt-1 space-y-1">
+          {providers.map(({ plugin, capacity }) => {
+            const { meta } = plugin
+            const instance = plugin.instanceRef ?? { providerId: meta.id }
+            return (
+              <CapacityRow
+                key={meta.id}
+                plugin={plugin}
+                capacity={capacity}
+                accountLabel={accountLabels.get(providerInstanceKey(instance))}
+                nowMs={nowMs}
+                displayMode={displayMode}
+                resetTimerDisplayMode={resetTimerDisplayMode}
+                timeFormatMode={timeFormatMode}
+                onResetTimerDisplayModeToggle={onResetTimerDisplayModeToggle}
+                onRetry={onRetryPlugin ? () => onRetryPlugin(meta.id) : undefined}
+                onSelect={openProvider(meta.id)}
+              />
+            )
+          })}
+        </ul>
+      </section>
+      <ResetSchedule
+        windows={upcomingResets(plugins, nowMs)}
+        displayMode={displayMode}
+        resetText={resetText}
+        openProvider={openProvider}
+      />
+      {agentActivity}
     </div>
   )
 }

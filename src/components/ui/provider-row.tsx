@@ -14,18 +14,22 @@ type ProviderRowProps = {
   status?: { tone: StatusTone; label: string }
   /** QuotaMeter elements. */
   children?: ReactNode
+  /** Buttons at the end of the row. */
+  actions?: ReactNode
   onSelect?: () => void
+  selectLabel?: string
   selected?: boolean
+  className?: string
 }
 
-function ProviderRow({ name, accountLabel, plan, status, ...row }: ProviderRowProps) {
+function ProviderRow({ name, accountLabel, plan, status, actions, ...row }: ProviderRowProps) {
   return (
     <ListRow
       {...row}
       title={name}
       description={accountLabel}
       trailing={
-        status || plan ? (
+        status || plan || actions ? (
           <>
             {status ? <StatusIndicator {...status} /> : null}
             {plan ? (
@@ -33,6 +37,7 @@ function ProviderRow({ name, accountLabel, plan, status, ...row }: ProviderRowPr
                 <span className="truncate">{plan}</span>
               </Badge>
             ) : null}
+            {actions}
           </>
         ) : undefined
       }
