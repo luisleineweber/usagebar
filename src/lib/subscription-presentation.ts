@@ -94,7 +94,7 @@ const REASON_TEXT = {
   mixedCurrencies: "Prices use different currencies and no exchange rate was supplied",
   noExchangeRate: "No exchange rate to US dollars was supplied",
   zeroPrice: "Not calculated for a price of zero",
-  noActiveDays: "No day with usage",
+  noActiveDays: "No day with recorded usage",
   noSessions: "No session recorded",
   incompleteUsage: "Usage records lack the numbers needed",
   insufficientCoverage: "Usage data does not cover the whole period",

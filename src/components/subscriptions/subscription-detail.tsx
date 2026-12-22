@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -27,6 +28,9 @@ import {
   reasonText,
   usageBound,
 } from "@/lib/subscription-presentation"
+
+/** StatusIndicator truncates its label. These sentences must stay readable in the tray. */
+export const WRAP_STATUS = "items-start [&>span]:whitespace-normal"
 
 /** A term and its value on one line, or stacked when the column is narrow. */
 export function Fact({ term, children }: { term: string; children: ReactNode }) {
@@ -63,7 +67,13 @@ function ActivityStatus({ activity }: { activity: Activity }) {
   if (activity.state === "inactive") {
     return <StatusIndicator tone="neutral" label="Not used in this period" />
   }
-  return <StatusIndicator tone="neutral" label={`Usage unknown: ${reasonText(activity.reason)}`} />
+  return (
+    <StatusIndicator
+      tone="neutral"
+      label={`Usage unknown: ${reasonText(activity.reason)}`}
+      className={WRAP_STATUS}
+    />
+  )
 }
 
 function percent(share: number): string {
@@ -100,7 +110,7 @@ function UsageFigures({ report }: { report: SubscriptionReport }) {
     <>
       {note ? (
         <div className="flex gap-1.5 text-xs">
-          <StatusIndicator tone="warning" label="Incomplete" className="items-start" />
+          <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0 text-warning" />
           <p className="min-w-0">{note}</p>
         </div>
       ) : null}
@@ -112,9 +122,6 @@ function UsageFigures({ report }: { report: SubscriptionReport }) {
           {metricText(report.activeDays, (days) => bounded(String(days), bound, "usage"))}
         </Fact>
       </dl>
-      <p className="text-xs text-muted-foreground">
-        API-equivalent value prices your usage at API list prices. It is not money you saved.
-      </p>
     </>
   )
 }

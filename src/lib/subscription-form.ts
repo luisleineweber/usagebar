@@ -187,10 +187,13 @@ export function buildSaveRequest(context: BuildContext): BuildResult {
   }
 
   const existing = "plan" in target ? target.plan : null
+  const providerId = existing?.providerId ?? account?.instance.providerId
   const limits: PlanLimit[] = []
   for (const draft of showsPlanFields(target) ? values.limits : []) {
     const before = existing?.limits.find((limit) => limit.windowId === draft.windowId)
-    const window = windows.find((candidate) => candidate.windowId === draft.windowId)
+    const window = windows.find(
+      (candidate) => candidate.providerId === providerId && candidate.windowId === draft.windowId
+    )
     let value: LimitValue
     if (draft.state === "known") {
       const limit = Number(draft.limit)
@@ -232,7 +235,7 @@ export function buildSaveRequest(context: BuildContext): BuildResult {
   }
   const plan: Plan = {
     id: existing?.id ?? ids.plan,
-    providerId: existing?.providerId ?? account!.instance.providerId,
+    providerId: providerId!,
     name: values.name.trim(),
     limits,
   }

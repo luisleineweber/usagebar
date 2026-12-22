@@ -250,6 +250,27 @@ describe("save requests", () => {
     })
   })
 
+  it("takes a limit's unit from the window of the same provider", () => {
+    const target = { kind: "editPlan" as const, plan: plans.codexPlus }
+    const window = { windowId: "weekly", label: "Weekly", periodDurationMs: 604_800_000 }
+    const built = buildSaveRequest({
+      ...context,
+      target,
+      windows: [
+        { ...window, providerId: "claude", format: { kind: "percent" } },
+        { ...window, providerId: "codex", format: { kind: "dollars" } },
+      ],
+      values: {
+        ...initialValues(target, "UTC"),
+        limits: [{ windowId: "weekly", state: "known", limit: "50" }],
+      },
+    })
+    expect(built).toMatchObject({
+      ok: true,
+      request: { plan: { limits: [{ value: { format: { kind: "dollars" } } }] } },
+    })
+  })
+
   it("adds a price change without touching the plan", () => {
     const target = { kind: "priceChange" as const, plan: plans.codexPro }
     const built = buildSaveRequest({

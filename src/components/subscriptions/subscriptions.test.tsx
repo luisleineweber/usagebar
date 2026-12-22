@@ -85,8 +85,9 @@ describe("SubscriptionsView", () => {
     expect(recurring.getByText("$30.00 every month")).toBeVisible()
     expect(recurring.getByText(/1 price may be out of date/)).toBeVisible()
 
-    const table = section("Cost by provider").getByRole("table")
-    expect(within(table).getByRole("row", { name: /Codex Pro/ })).toHaveTextContent("$360.00")
+    const [claude, codex] = section("Cost by provider").getAllByRole("listitem")
+    expect(codex).toHaveTextContent("Codex Pro$30.00 per month · $360.00 per year")
+    expect(claude).toHaveTextContent("price may be out of date")
 
     expect(section("Renewals").getAllByRole("listitem")[0]).toHaveTextContent("in 11 days")
     expect(screen.getAllByText(/Entered by you on .* valid from Jan 1, 2026/)[0]).toBeVisible()
@@ -156,6 +157,7 @@ describe("plan comparison", () => {
       compare.getByText("The other plan's limit would have been reached 2 times")
     ).toBeVisible()
     expect(compare.getByText("Low confidence")).toBeVisible()
+    expect(compare.getByText("Weekly: some quota cycles have no readings")).toBeVisible()
     expect(compare.getByText(/does not recommend a plan/)).toBeVisible()
   })
 
@@ -209,7 +211,7 @@ describe("plan form", () => {
     const { user, onSave } = setup()
     await user.click(screen.getByRole("button", { name: "Add subscription" }))
     await user.selectOptions(screen.getByLabelText("Provider account"), "0")
-    await user.selectOptions(screen.getByLabelText("Plan"), "")
+    await user.selectOptions(screen.getByLabelText("Use plan"), "")
     expect(screen.getByLabelText("Price")).toHaveValue("")
     expect(screen.getByLabelText("Currency")).toHaveValue("")
 
@@ -286,7 +288,7 @@ describe("plan form", () => {
     const { user, onSave } = setup()
     await user.click(screen.getByRole("button", { name: "Add subscription" }))
     await user.selectOptions(screen.getByLabelText("Provider account"), "0")
-    await user.selectOptions(screen.getByLabelText("Plan"), "codex-plus")
+    await user.selectOptions(screen.getByLabelText("Use plan"), "codex-plus")
     expect(screen.queryByLabelText("Price")).not.toBeInTheDocument()
     await user.type(screen.getByLabelText("Start date"), "2026-07-01")
     await user.click(screen.getByRole("button", { name: "Save" }))
@@ -299,9 +301,10 @@ describe("plan form", () => {
     })
   })
 
-  it("returns the focus to the button that opened it", async () => {
+  it("moves the focus into the form and back to the button that opened it", async () => {
     const { user } = setup()
     await user.click(screen.getByRole("button", { name: "Edit Codex Pro" }))
+    expect(screen.getByLabelText("Plan name")).toHaveFocus()
     await user.click(screen.getByRole("button", { name: "Cancel" }))
     expect(screen.getByRole("button", { name: "Edit Codex Pro" })).toHaveFocus()
   })

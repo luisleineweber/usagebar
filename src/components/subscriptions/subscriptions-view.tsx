@@ -4,7 +4,6 @@ import { PlanComparison } from "@/components/subscriptions/plan-comparison"
 import { PlanForm } from "@/components/subscriptions/plan-form"
 import { PriceLine, SubscriptionDetail } from "@/components/subscriptions/subscription-detail"
 import { Button } from "@/components/ui/button"
-import { DataTable } from "@/components/ui/data-table"
 import { SectionHeader } from "@/components/ui/section-header"
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state-message"
 import type {
@@ -12,6 +11,7 @@ import type {
   Plan,
   PriceEntry,
   ProviderAccount,
+  ReportResult,
   SaveRequest,
   SimulationResult,
   SubscriptionEntry,
@@ -39,6 +39,10 @@ import {
 } from "@/lib/subscription-presentation"
 
 type Named = { entry: SubscriptionEntry; name: string; ended: boolean }
+
+function noReport(result: Exclude<ReportResult, { state: "ready" }>): string {
+  return result.state === "error" ? "The report could not be loaded" : reasonText(result.reason)
+}
 
 function RecurringCost({
   entries,
@@ -97,43 +101,45 @@ function RecurringCost({
   )
 }
 
+/** A list, not a table: three columns break names apart in the tray. */
 function CostByProvider({ items }: { items: readonly Named[] }) {
-  const cost = ({ entry }: Named, field: "monthlyCost" | "annualizedCost") => {
+  const cost = ({ entry }: Named) => {
     const { report: result } = entry
-    if (result.state === "error") return "Not loaded"
-    if (result.state === "unavailable") return reasonText(result.reason)
-    const { [field]: metric, price } = result.report
-    const stale = price.state === "stale" && metric.state !== "unavailable"
-    return `${metricText(metric, formatAmount, PRICE_REASONS)}${stale ? " (old price)" : ""}`
+    if (result.state !== "ready") return noReport(result)
+    const { monthlyCost, annualizedCost, price } = result.report
+    const month = metricText(
+      monthlyCost,
+      (value) => `${formatAmount(value)} per month`,
+      PRICE_REASONS
+    )
+    const year = metricText(
+      annualizedCost,
+      (value) => `${formatAmount(value)} per year`,
+      PRICE_REASONS
+    )
+    // Both usually miss for the same reason. Say it once.
+    const text = month === year ? month : `${month} · ${year}`
+    const stale = price.state === "stale" && monthlyCost.state !== "unavailable"
+    return stale ? `${text} · price may be out of date` : text
   }
   return (
     <section className="space-y-1">
       <SectionHeader level={3} title="Cost by provider" />
-      <DataTable
-        caption="Monthly and yearly cost of each subscription"
-        emptyMessage="No subscriptions"
-        rows={[...items].sort((a, b) => a.name.localeCompare(b.name))}
-        getRowKey={(item) => item.entry.subscription.id}
-        columns={[
-          {
-            id: "name",
-            header: "Subscription",
-            cell: (item) => (item.ended ? `${item.name} (ended)` : item.name),
-          },
-          {
-            id: "month",
-            header: "Per month",
-            numeric: true,
-            cell: (item) => cost(item, "monthlyCost"),
-          },
-          {
-            id: "year",
-            header: "Per year",
-            numeric: true,
-            cell: (item) => cost(item, "annualizedCost"),
-          },
-        ]}
-      />
+      <ul className="divide-y text-xs">
+        {[...items]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((item) => (
+            <li
+              key={item.entry.subscription.id}
+              className="flex flex-wrap items-baseline justify-between gap-x-3 py-1"
+            >
+              <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                {item.ended ? `${item.name} (ended)` : item.name}
+              </span>
+              <span className="min-w-0 tabular-nums">{cost(item)}</span>
+            </li>
+          ))}
+      </ul>
     </section>
   )
 }
@@ -151,7 +157,7 @@ function Renewals({ items, nowMs }: { items: readonly Named[]; nowMs: number }) 
     const { report: result } = item.entry
     if (item.ended) continue
     if (result.state !== "ready") {
-      undated.push({ ...item, why: "No report" })
+      undated.push({ ...item, why: noReport(result) })
       continue
     }
     const { nextRenewal, price } = result.report
@@ -217,7 +223,7 @@ function Unused({ items }: { items: readonly Named[] }) {
   for (const item of running) {
     const { report: result } = item.entry
     if (result.state !== "ready") {
-      unknown.push({ ...item, why: "No report" })
+      unknown.push({ ...item, why: noReport(result) })
     } else if (result.report.activity.state === "inactive") {
       unused.push({ ...item, from: result.report.startMs, to: result.report.endMs - 1 })
     } else if (result.report.activity.state === "unknown") {
@@ -432,7 +438,11 @@ export function SubscriptionsView({
             <Renewals items={items} nowMs={nowMs} />
             <Unused items={items} />
             <section>
-              <SectionHeader level={3} title="Usage and value" />
+              <SectionHeader
+                level={3}
+                title="Usage and value"
+                description="API-equivalent value prices your usage at API list prices. It is not money you saved."
+              />
               <ul className="divide-y">
                 {items.map(({ entry, name, ended }) => {
                   const plan = planOf(plans, entry)

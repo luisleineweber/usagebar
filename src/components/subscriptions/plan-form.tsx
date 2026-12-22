@@ -237,6 +237,11 @@ export function PlanForm({
         }
       : target
 
+  // The button that opened the form is gone, so the first field takes the focus.
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLElement>("select, input")?.focus()
+  }, [])
+
   useEffect(() => {
     if (rejected > 0) {
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -312,7 +317,7 @@ export function PlanForm({
             )}
           </SettingsRow>
           {target.kind === "newSubscription" && providerPlans.length > 0 ? (
-            <SettingsRow label="Plan">
+            <SettingsRow label="Use plan">
               {(control) => (
                 <SelectControl
                   control={control}

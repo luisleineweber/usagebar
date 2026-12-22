@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react"
 
-import { Fact, PriceLine } from "@/components/subscriptions/subscription-detail"
+import { Fact, PriceLine, WRAP_STATUS } from "@/components/subscriptions/subscription-detail"
 import { Button } from "@/components/ui/button"
 import { ConfidenceIndicator } from "@/components/ui/confidence-indicator"
 import { SectionHeader } from "@/components/ui/section-header"
@@ -18,7 +18,6 @@ import type {
   SubscriptionReport,
 } from "@/lib/subscription-contract"
 import {
-  coverageNote,
   dateIn,
   describeDifference,
   describeImpact,
@@ -93,13 +92,14 @@ function Comparison({
   const overall = describeImpact(impact)
   const label = (windowId: string) =>
     windows.find((window) => window.windowId === windowId)?.label ?? windowId
-  const gaps = [
-    coverageNote(report.coverage),
-    report.price.state === "stale" ? "The current plan's price may be out of date." : null,
-    ...simulation.windows
-      .filter((window) => window.impact.state !== "estimated")
-      .map((window) => `${label(window.windowId)}: ${describeImpact(window.impact).title}`),
-  ].filter((gap): gap is string => gap !== null)
+  // The simulation replays quota readings only, so gaps in usage records do not affect it.
+  const gaps = simulation.windows.flatMap(({ windowId, impact: window }) => {
+    if (window.state !== "estimated") {
+      return [`${label(windowId)}: ${describeImpact(window).title}`]
+    }
+    return window.coverage < 1 ? [`${label(windowId)}: some quota cycles have no readings`] : []
+  })
+  if (report.price.state === "stale") gaps.push("The current plan's price may be out of date.")
 
   return (
     <div className="space-y-3 text-xs">
@@ -119,7 +119,7 @@ function Comparison({
 
       <div>
         <p className="font-medium">Would your recorded usage fit?</p>
-        <StatusIndicator tone={overall.tone} label={overall.title} className="items-start" />
+        <StatusIndicator tone={overall.tone} label={overall.title} className={WRAP_STATUS} />
         {overall.details.map((detail) => (
           <p key={detail} className="text-muted-foreground">
             {detail}
@@ -320,14 +320,17 @@ export function PlanComparison({
           <p className="text-xs text-muted-foreground">
             No comparison: {reasonText(result.reason)}
           </p>
-        ) : result.state === "ready" ? (
+        ) : result.state === "ready" &&
+          // A data refresh can change the selection without a click.
+          result.simulation.subscriptionId === selected.entry.subscription.id &&
+          result.simulation.alternativePlanId === alternative.id ? (
           <Comparison
             simulation={result.simulation}
             report={selected.report}
             current={selected.current}
             alternative={alternative}
             alternativePrice={statusOf(effectivePrice(prices[alternative.id] ?? [], day))}
-            windows={windows}
+            windows={windows.filter((window) => window.providerId === selected.current.providerId)}
           />
         ) : null}
       </div>
