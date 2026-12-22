@@ -149,6 +149,16 @@ describe("usage timeline", () => {
     expect(chart).toHaveAttribute("aria-valuenow", "30")
   })
 
+  it("selects the bar under the pointer, up to the right edge", () => {
+    const { container } = renderView()
+    const chart = screen.getByRole("slider", { name: "Daily tokens" })
+    vi.spyOn(chart, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 160))
+    fireEvent.pointerMove(chart, { clientX: 5 })
+    expect(container.querySelector('[data-slot="chart-tooltip"]')).toHaveTextContent("Nov 23, 2026")
+    fireEvent.click(chart, { clientX: 300 })
+    expect(screen.getByRole("button", { name: "Show only Tue, Dec 22, 2026" })).toBeVisible()
+  })
+
   it("states usage that no day can claim and lists exact days in a table", async () => {
     renderView()
     const usage = region(/how much did i use/i)
@@ -201,7 +211,7 @@ describe("activity calendar", () => {
   it("selects a day with the pointer", () => {
     const { container } = renderView()
     const zero = container.querySelector('[data-state="known"][data-index="83"]')
-    fireEvent.pointerMove(zero!)
+    // A tap sends no pointer move first.
     fireEvent.click(zero!)
     expect(screen.getByRole("button", { name: "Show only Wed, Dec 16, 2026" })).toBeVisible()
   })

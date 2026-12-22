@@ -1,4 +1,4 @@
-import type { PointerEvent } from "react"
+import type { MouseEvent } from "react"
 
 import { ChartTooltip } from "@/components/analytics/chart-tooltip"
 import { useChartCursor } from "@/components/analytics/use-chart-cursor"
@@ -102,7 +102,7 @@ export function BarChart({ label, slots, series, metric, onSelect }: BarChartPro
   const top = ticks[ticks.length - 1]
   const labelStep = slots.length <= 7 ? 1 : Math.ceil(slots.length / 6)
   const dense = slots[0].tick.length > 3
-  const indexAt = (event: PointerEvent<HTMLDivElement>) => {
+  const indexAt = (event: MouseEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     return Math.floor(((event.clientX - box.left) / box.width) * slots.length)
   }
@@ -117,7 +117,7 @@ export function BarChart({ label, slots, series, metric, onSelect }: BarChartPro
           className="relative h-40 cursor-crosshair rounded-sm"
           onPointerMove={(event) => cursor.moveTo(indexAt(event))}
           onPointerLeave={cursor.hide}
-          onClick={cursor.selectActive}
+          onClick={(event) => cursor.select(indexAt(event))}
         >
           {ticks.map((tick) => (
             <span

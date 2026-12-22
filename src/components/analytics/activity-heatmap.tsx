@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react"
+
 import { ChartTooltip } from "@/components/analytics/chart-tooltip"
 import { useChartCursor } from "@/components/analytics/use-chart-cursor"
 import {
@@ -31,6 +33,11 @@ function cellClass(value: ChartValue, top: number): string {
   if (value.value === 0) return ZERO_CLASS
   const level = Math.ceil((value.value / top) * LEVEL_CLASSES.length)
   return LEVEL_CLASSES[Math.min(Math.max(level, 1), LEVEL_CLASSES.length) - 1]
+}
+
+function cellIndex(event: MouseEvent): number | null {
+  const index = event.target instanceof HTMLElement ? event.target.dataset.index : undefined
+  return index === undefined ? null : Number(index)
 }
 
 function Swatch({ className, label }: { className: string; label: string }) {
@@ -113,12 +120,14 @@ export function ActivityHeatmap({
           className="relative grid cursor-pointer grid-flow-col grid-rows-7 gap-1 rounded-sm"
           style={columns}
           onPointerMove={(event) => {
-            const cell =
-              event.target instanceof HTMLElement ? event.target.dataset.index : undefined
-            if (cell !== undefined) cursor.moveTo(Number(cell))
+            const index = cellIndex(event)
+            if (index !== null) cursor.moveTo(index)
           }}
           onPointerLeave={cursor.hide}
-          onClick={cursor.selectActive}
+          onClick={(event) => {
+            const index = cellIndex(event)
+            if (index !== null) cursor.select(index)
+          }}
         >
           {points.map(({ day, value }, index) => (
             <span

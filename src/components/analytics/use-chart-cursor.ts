@@ -20,13 +20,14 @@ export function useChartCursor({ label, count, keySteps, describe, onSelect }: C
   const last = count - 1
   const current = Math.min(index ?? last, last)
 
+  const clamp = (next: number) => Math.min(Math.max(next, 0), last)
   const moveTo = (next: number) => {
-    setIndex(Math.min(Math.max(next, 0), last))
+    setIndex(clamp(next))
     setVisible(true)
   }
   const select = (next: number) => {
     moveTo(next)
-    onSelect?.(next)
+    onSelect?.(clamp(next))
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -59,9 +60,7 @@ export function useChartCursor({ label, count, keySteps, describe, onSelect }: C
   return {
     active: visible ? current : null,
     moveTo,
-    selectActive: () => {
-      if (visible) select(current)
-    },
+    select,
     hide: () => setVisible(false),
     surfaceProps: {
       role: "slider",
