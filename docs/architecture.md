@@ -223,6 +223,7 @@ A history entry may set `scope`. A `"cost"` entry carries only cost metrics (`co
 |---|---|
 | `src/App.tsx` | Root orchestrator; wires all hooks, stores, and event listeners |
 | `src/components/app/app-shell.tsx` | Panel chrome, context menu, tray panel layout |
+| `src/pages/overview.tsx` | Tray overview composition. See [overview.md](overview.md) |
 | `src/components/app/app-content.tsx` | View switcher (overview ↔ provider detail), enter transition |
 | `src/components/provider-card.tsx` | Provider card: header, error states, metric lines |
 | `src/components/metric-line-renderer.tsx` | `MetricLineRenderer` + `PaceIndicator` — extracted from provider-card |

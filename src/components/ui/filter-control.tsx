@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils"
 
 type FilterSelectProps<T extends string> = {
   label: string
-  /** Text of the unfiltered choice, for example "All providers". */
-  allLabel: string
+  /** Text of the unfiltered choice, for example "All providers". Omit it for a required choice. */
+  allLabel?: string
   /** null means no filter. */
   value: T | null
   options: readonly { value: T; label: string }[]
@@ -22,7 +22,7 @@ function FilterSelect<T extends string>({
   onValueChange,
   className,
 }: FilterSelectProps<T>) {
-  const items = [{ value: null, label: allLabel }, ...options]
+  const items = allLabel === undefined ? options : [{ value: null, label: allLabel }, ...options]
   return (
     <Select.Root items={items} value={value} onValueChange={(next) => onValueChange(next)}>
       <Select.Trigger
