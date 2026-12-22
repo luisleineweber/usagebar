@@ -1,5 +1,6 @@
 mod calendar;
 mod quota;
+pub mod subscriptions;
 #[cfg(test)]
 mod tests;
 
