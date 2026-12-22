@@ -89,6 +89,7 @@ describe("usage bounds", () => {
   it("says nothing when coverage is complete", () => {
     expect(coverageNote(coverage)).toBeNull()
     expect(bounded("$5.00", "exact", "usage")).toBe("$5.00")
+    expect(bounded("less than $0.01", "uncertain", "usage")).toBe("less than $0.01")
   })
 })
 

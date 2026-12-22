@@ -128,10 +128,9 @@ export function usageBound(coverage: CoverageReport): UsageBound {
 
 /** `usage` grows with more usage. A `perUnit` cost shrinks with more usage. */
 export function bounded(text: string, bound: UsageBound, kind: "usage" | "perUnit"): string {
-  if (bound === "exact") return text
+  // A second qualifier in front of "less than $0.01" does not read.
+  if (bound === "exact" || text.startsWith("less than")) return text
   if (bound === "uncertain") return `about ${text}`
-  // "at least less than $0.01" does not read, and says nothing.
-  if (text.startsWith("less than")) return text
   return `${kind === "usage" ? "at least" : "at most"} ${text}`
 }
 
