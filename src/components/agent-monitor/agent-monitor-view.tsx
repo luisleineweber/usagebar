@@ -34,9 +34,8 @@ function SessionGroupSection({
 }: SessionRowOptions & { group: SessionGroup }) {
   const headingId = useId()
   const [showAll, setShowAll] = useState(false)
-  const isLimited = group.id === "phase:finished" && !showAll
-  const trees = isLimited ? group.trees.slice(0, FINISHED_LIMIT) : group.trees
-  const hiddenCount = group.trees.length - trees.length
+  const canLimit = group.id === "phase:finished" && group.trees.length > FINISHED_LIMIT
+  const trees = canLimit && !showAll ? group.trees.slice(0, FINISHED_LIMIT) : group.trees
 
   return (
     <section aria-labelledby={headingId}>
@@ -51,15 +50,15 @@ function SessionGroupSection({
           />
         ))}
       </ul>
-      {hiddenCount > 0 ? (
+      {canLimit ? (
         <Button
           type="button"
           variant="ghost"
           size="xs"
           className="mt-1 ml-1"
-          onClick={() => setShowAll(true)}
+          onClick={() => setShowAll(!showAll)}
         >
-          Show {hiddenCount} more
+          {showAll ? "Show fewer" : `Show ${group.trees.length - FINISHED_LIMIT} more`}
         </Button>
       ) : null}
     </section>
@@ -97,6 +96,8 @@ function SessionList({
           value={grouping}
           options={GROUPINGS}
           onValueChange={setGrouping}
+          // Equal widths cut off the longest label.
+          className="*:flex-auto"
         />
         <FilterToggle
           label={`Needs attention (${attentionTrees.length})`}

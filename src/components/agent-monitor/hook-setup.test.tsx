@@ -40,6 +40,25 @@ describe("HookSetup", () => {
     expect(onAdd).not.toHaveBeenCalled()
   })
 
+  it("keeps keyboard focus when a button goes away", async () => {
+    const user = userEvent.setup()
+    renderSetup({ ...off, status: "incomplete" })
+    const repair = screen.getByRole("button", { name: "Repair Claude Code hooks" })
+    const heading = screen.getByRole("heading", { name: "Claude Code" })
+
+    await user.click(repair)
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(repair).toHaveFocus()
+
+    await user.click(repair)
+    await user.click(screen.getByRole("button", { name: "Add hooks to Claude Code" }))
+    expect(heading).toHaveFocus()
+
+    repair.focus()
+    await user.click(screen.getByRole("button", { name: "Remove Claude Code hooks" }))
+    expect(heading).toHaveFocus()
+  })
+
   it("mentions the trust review only for Codex", async () => {
     const user = userEvent.setup()
     renderSetup(off, { ...off, agent: "codex" })

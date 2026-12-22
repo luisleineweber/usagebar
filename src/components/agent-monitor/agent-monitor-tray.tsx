@@ -88,7 +88,9 @@ function AgentMonitorTray({
                 key={tree.key}
                 className="py-1"
                 title={tree.project ?? "Project not reported"}
-                description={member === tree ? agent : `${agent} subagent`}
+                description={
+                  member === tree && !member.parentMissing ? agent : `${agent} subagent`
+                }
                 trailing={<SessionStatus session={member} />}
               />
             )

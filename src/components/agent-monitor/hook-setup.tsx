@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { SectionHeader } from "@/components/ui/section-header"
@@ -107,6 +107,9 @@ function AgentHooks({
   onCheck,
 }: HookSetupActions & { setup: AgentHookSetup }) {
   const [reviewing, setReviewing] = useState(false)
+  // A change removes or disables the pressed button. The heading stays and keeps keyboard focus.
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const addButtonRef = useRef<HTMLButtonElement>(null)
   const agent = AGENT_LABELS[setup.agent]
   const isPending = setup.pending !== undefined
   const canAdd = setup.status === "off" || setup.status === "incomplete"
@@ -117,12 +120,15 @@ function AgentHooks({
     <li className="space-y-2 px-3 py-2">
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 flex-[1_1_8rem]">
-          <h3 className="text-sm font-medium">{agent}</h3>
+          <h3 ref={headingRef} tabIndex={-1} className="text-sm font-medium">
+            {agent}
+          </h3>
           <StatusIndicator {...HOOK_STATUSES[setup.status]} />
         </div>
         <div className="flex flex-wrap gap-2">
           {canAdd ? (
             <Button
+              ref={addButtonRef}
               type="button"
               variant="outline"
               size="sm"
@@ -142,6 +148,7 @@ function AgentHooks({
               disabled={isPending}
               onClick={() => {
                 setReviewing(false)
+                headingRef.current?.focus()
                 onRemove(setup.agent)
               }}
             >
@@ -161,9 +168,13 @@ function AgentHooks({
       {reviewing && canAdd && !isPending ? (
         <HookReview
           setup={setup}
-          onCancel={() => setReviewing(false)}
+          onCancel={() => {
+            setReviewing(false)
+            addButtonRef.current?.focus()
+          }}
           onConfirm={() => {
             setReviewing(false)
+            headingRef.current?.focus()
             onAdd(setup.agent)
           }}
         />

@@ -24,6 +24,11 @@ export type SessionRowOptions = {
   renderAgentIcon?: (agent: AgentKind) => ReactNode
 }
 
+/** An ID can start with a timestamp, so subagents that start together differ only at the end. */
+function shortId(id: string): string {
+  return id.length > 12 ? id.slice(-8) : id
+}
+
 /** ListRow truncates its description. These values appear nowhere else, so they wrap instead. */
 function SessionFacts({ session, agent }: { session: SessionView; agent?: string }) {
   const facts = [
@@ -33,7 +38,7 @@ function SessionFacts({ session, agent }: { session: SessionView; agent?: string
     session.parentMissing && "Subagent, parent not tracked",
   ]
   return (
-    <span className="block whitespace-normal tabular-nums">
+    <span className="block break-words whitespace-normal tabular-nums">
       {facts.filter(Boolean).join(" · ")}
     </span>
   )
@@ -66,7 +71,7 @@ function SubagentList({
         <ListRow
           key={subagent.key}
           className="py-1 pr-0"
-          title={`Subagent ${subagent.sessionId.slice(0, 8)}`}
+          title={`Subagent ${shortId(subagent.sessionId)}`}
           description={<SessionFacts session={subagent} />}
           trailing={<SessionTrailing session={subagent} nowMs={nowMs} />}
         />

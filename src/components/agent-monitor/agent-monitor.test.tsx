@@ -130,6 +130,13 @@ describe("AgentMonitorView", () => {
     expect(getRow("luis-dashboard")).toHaveTextContent("Subagent, parent not tracked")
   })
 
+  it("tells apart subagents whose IDs share a start", () => {
+    const ids = ["019b2f4e-1111-7000-8000-0000aaaa1111", "019b2f4e-1111-7000-8000-0000bbbb2222"]
+    renderView(ready(s.working, ...ids.map((sessionId) => ({ ...s.subagentWorking, sessionId }))))
+    expect(screen.getByTitle("Subagent aaaa1111")).toBeVisible()
+    expect(screen.getByTitle("Subagent bbbb2222")).toBeVisible()
+  })
+
   it("limits finished sessions until the user asks for all", async () => {
     const user = userEvent.setup()
     const finished = Array.from({ length: 7 }, (_, index) => ({
@@ -140,6 +147,8 @@ describe("AgentMonitorView", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(5)
     await user.click(screen.getByRole("button", { name: "Show 2 more" }))
     expect(screen.getAllByRole("listitem")).toHaveLength(7)
+    await user.click(screen.getByRole("button", { name: "Show fewer" }))
+    expect(screen.getAllByRole("listitem")).toHaveLength(5)
   })
 
   it("offers focus only for identified windows", async () => {
@@ -217,6 +226,11 @@ describe("AgentMonitorTray", () => {
     renderTray(ready(s.working, s.subagentApproval))
     expect(getRow("luis-dashboard")).toHaveTextContent("Codex subagent")
     expect(screen.getByText("Approval needed")).toBeVisible()
+  })
+
+  it("names a subagent whose parent is not tracked", () => {
+    renderTray(ready(s.subagentWorking))
+    expect(getRow("luis-dashboard")).toHaveTextContent("Codex subagent")
   })
 
   it.each([
