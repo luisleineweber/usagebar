@@ -166,12 +166,12 @@ export function getUsageHistoryWindow(
   }
 }
 
-type CalendarDate = { year: number; month: number; day: number }
+export type CalendarDate = { year: number; month: number; day: number }
 
 const ROLLING_DAYS = { today: 1, "7d": 7, "30d": 30 } as const
 
 /** Days since the ISO 8601 week start: Monday = 0, Sunday = 6. */
-function isoWeekdayIndex(date: CalendarDate): number {
+export function isoWeekdayIndex(date: CalendarDate): number {
   return (new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay() + 6) % 7
 }
 
@@ -202,12 +202,12 @@ function numericParts(formatter: Intl.DateTimeFormat, date: Date): Record<string
   )
 }
 
-function datePartsInTimeZone(timestampMs: number, timeZone: string): CalendarDate {
+export function datePartsInTimeZone(timestampMs: number, timeZone: string): CalendarDate {
   const parts = numericParts(zonedFormatter(timeZone), new Date(timestampMs))
   return { year: parts.year, month: parts.month, day: parts.day }
 }
 
-function shiftCalendarDate(date: CalendarDate, days: number): CalendarDate {
+export function shiftCalendarDate(date: CalendarDate, days: number): CalendarDate {
   const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day + days))
   return {
     year: shifted.getUTCFullYear(),
