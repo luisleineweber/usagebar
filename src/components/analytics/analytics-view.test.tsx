@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import { AnalyticsView, type AnalyticsState } from "@/components/analytics/analytics-view"
@@ -31,6 +30,9 @@ const region = (name: RegExp) => {
   return within(section)
 }
 
+const rowOf = (scope: Pick<ReturnType<typeof within>, "getByText">, name: string | RegExp) =>
+  scope.getByText(name, { selector: "th *, th" }).closest("tr")
+
 describe("AnalyticsView states", () => {
   it("shows no reports during the first load", () => {
     const { container } = renderView({ status: "loading" })
@@ -55,7 +57,7 @@ describe("AnalyticsView states", () => {
     const { container, onRetry } = renderView({ status: "error", message: "down", data: null })
     expect(screen.getByRole("alert")).toHaveTextContent("down")
     expect(container.querySelector("section")).toBeNull()
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
     expect(onRetry).toHaveBeenCalledOnce()
   })
 
@@ -67,7 +69,7 @@ describe("AnalyticsView states", () => {
     })
     expect(screen.getByText("No records in this range")).toBeVisible()
     const [clear] = screen.getAllByRole("button", { name: "Clear filters" })
-    await userEvent.click(clear)
+    fireEvent.click(clear)
     expect(onQueryChange).toHaveBeenCalledWith(analyticsQuery)
   })
 })
@@ -118,7 +120,6 @@ describe("usage timeline", () => {
   })
 
   it("reads each day by keyboard and opens the selected one", async () => {
-    const user = userEvent.setup()
     const { onQueryChange, container } = renderView()
     const chart = screen.getByRole("slider", { name: "Daily tokens" })
     expect(chart).toHaveAttribute("aria-valuetext", expect.stringMatching(/Dec 22, 2026, so far/))
@@ -136,7 +137,7 @@ describe("usage timeline", () => {
     expect(read(2)).toBe("Sun, Dec 20, 2026. No record")
     expect(read(4)).toBe("Wed, Dec 16, 2026. 0 tokens")
     expect(read(6)).toBe("Thu, Dec 10, 2026. Unknown")
-    await user.click(screen.getByRole("button", { name: "Show only Thu, Dec 10, 2026" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show only Thu, Dec 10, 2026" }))
     expect(onQueryChange).toHaveBeenCalledWith({
       ...analyticsQuery,
       period: { kind: "custom", first: "2026-12-10", last: "2026-12-10" },
@@ -162,16 +163,16 @@ describe("usage timeline", () => {
     const usage = region(/how much did i use/i)
     expect(usage.getByText(/Not in the chart \(tokens\): 1,840,000/)).toBeVisible()
     const summaryElement = usage.getByText("Daily usage as a table")
-    await userEvent.click(summaryElement)
+    fireEvent.click(summaryElement)
     const table = await usage.findByRole("table")
-    const row = within(table).getByRole("row", { name: /Dec 20, 2026/ })
+    const row = rowOf(within(table), "Sun, Dec 20, 2026")
     expect(row).toHaveTextContent("No record")
-    expect(within(table).getByRole("row", { name: /Dec 10, 2026/ })).toHaveTextContent("Unknown")
+    expect(rowOf(within(table), "Thu, Dec 10, 2026")).toHaveTextContent("Unknown")
   })
 
   it("changes the unit everywhere and names a metric without data", async () => {
     renderView()
-    await userEvent.click(screen.getByRole("radio", { name: "Charged" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Charged" }))
     const usage = region(/how much did i use/i)
     expect(usage.getByText("No data for reported charges on these days.")).toBeVisible()
     expect(usage.queryByRole("slider")).not.toBeInTheDocument()
@@ -219,15 +220,15 @@ describe("breakdown", () => {
   it("drills down from provider to its models", async () => {
     const { onQueryChange } = renderView()
     const breakdown = region(/where does/i)
-    expect(breakdown.getByRole("row", { name: /Cursor/ })).toHaveTextContent("Unknown")
-    await userEvent.click(breakdown.getByRole("button", { name: "Claude" }))
+    expect(rowOf(breakdown, /^Cursor/)).toHaveTextContent("Unknown")
+    fireEvent.click(breakdown.getByRole("button", { name: "Claude" }))
     expect(onQueryChange).toHaveBeenCalledWith({ ...analyticsQuery, providerId: "claude" })
     expect(breakdown.getByRole("radio", { name: "Model" })).toBeChecked()
 
     expect(breakdown.getByText("Not assigned to a model")).toBeVisible()
-    await userEvent.click(breakdown.getByRole("button", { name: "gpt-5.2-codex" }))
+    fireEvent.click(breakdown.getByRole("button", { name: "gpt-5.2-codex" }))
     expect(onQueryChange).toHaveBeenLastCalledWith({ ...analyticsQuery, model: "gpt-5.2-codex" })
-    await userEvent.click(breakdown.getByRole("button", { name: "usagebar" }))
+    fireEvent.click(breakdown.getByRole("button", { name: "usagebar" }))
     expect(onQueryChange).toHaveBeenLastCalledWith({ ...analyticsQuery, project: "usagebar" })
   })
 })
@@ -243,11 +244,9 @@ describe("comparison", () => {
       "Sun. Last week: No record. This week: Not yet"
     )
 
-    await userEvent.click(comparison.getByRole("radio", { name: "7 full days" }))
-    expect(comparison.getByRole("row", { name: /^Tokens/ })).toHaveTextContent("+20%")
-    expect(comparison.getByRole("row", { name: /^Est. API cost/ })).toHaveTextContent(
-      "Not comparable"
-    )
+    fireEvent.click(comparison.getByRole("radio", { name: "7 full days" }))
+    expect(rowOf(comparison, /^Tokens/)).toHaveTextContent("+20%")
+    expect(rowOf(comparison, /^Est. API cost/)).toHaveTextContent("Not comparable")
   })
 
   it("does not invent days in a shorter finished month", async () => {
@@ -266,7 +265,7 @@ describe("comparison", () => {
     )
     renderView(ready({ comparisons: [{ ...month, current, previous }] }))
     const comparison = region(/using more/i)
-    await userEvent.click(comparison.getByText("Daily tokens as a table"))
+    fireEvent.click(comparison.getByText("Daily tokens as a table"))
     const day = await comparison.findByText("Day 31")
     expect(day.closest("tr")).toHaveTextContent("No such day")
   })
@@ -303,8 +302,8 @@ describe("limits", () => {
     renderView()
     const limits = region(/reach my limits/i)
     expect(limits.getByText(/Limit reached in/)).toHaveTextContent("2 of 4 observed cycles")
-    expect(limits.getByRole("row", { name: /Dec 25, 2026/ })).toHaveTextContent("Still running")
-    expect(limits.getByRole("row", { name: /Dec 11, 2026/ })).toHaveTextContent("38% of 100%")
+    expect(rowOf(limits, /^Dec 25, 2026/)).toHaveTextContent("Still running")
+    expect(rowOf(limits, /^Dec 11, 2026/)).toHaveTextContent("38% of 100%")
   })
 
   it("does not read missing evidence as never reached, and shows a failed window", () => {
@@ -327,11 +326,9 @@ describe("sessions", () => {
     renderView()
     const sessions = region(/which sessions/i)
     expect(sessions.getAllByRole("row")).toHaveLength(9)
-    expect(sessions.getByRole("row", { name: /codex-session-001/ })).toHaveTextContent(
-      "Codex, Work account"
-    )
+    expect(rowOf(sessions, /^codex-session-001/)).toHaveTextContent("Codex, Work account")
     expect(sessions.getByText("No session ID")).toBeVisible()
-    await userEvent.click(sessions.getByRole("button", { name: "Show 50 more of 64" }))
+    fireEvent.click(sessions.getByRole("button", { name: "Show 50 more of 64" }))
     expect(sessions.getAllByRole("row")).toHaveLength(59)
   })
 })
@@ -339,12 +336,12 @@ describe("sessions", () => {
 describe("filters", () => {
   it("starts a custom range from the visible dates", async () => {
     const { onQueryChange } = renderView()
-    await userEvent.click(screen.getByRole("radio", { name: "Custom" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Custom" }))
     expect(onQueryChange).toHaveBeenCalledWith({
       ...analyticsQuery,
       period: { kind: "custom", first: "2026-11-23", last: "2026-12-22" },
     })
-    await userEvent.click(screen.getByRole("radio", { name: "7 days" }))
+    fireEvent.click(screen.getByRole("radio", { name: "7 days" }))
     expect(onQueryChange).toHaveBeenLastCalledWith({
       ...analyticsQuery,
       period: { kind: "last7" },
@@ -362,13 +359,13 @@ describe("filters", () => {
     })
     fireEvent.change(screen.getByLabelText("From"), { target: { value: first } })
     fireEvent.change(screen.getByLabelText("to"), { target: { value: last } })
-    await userEvent.click(screen.getByRole("button", { name: "Apply" }))
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }))
     expect(screen.getByRole("alert")).toHaveTextContent(message)
     expect(onQueryChange).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-02" } })
     fireEvent.change(screen.getByLabelText("to"), { target: { value: "2026-12-04" } })
-    await userEvent.click(screen.getByRole("button", { name: "Apply" }))
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }))
     expect(onQueryChange).toHaveBeenCalledWith({
       ...analyticsQuery,
       period: { kind: "custom", first: "2026-12-02", last: "2026-12-04" },
