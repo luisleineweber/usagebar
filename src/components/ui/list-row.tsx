@@ -12,6 +12,8 @@ type ListRowProps = {
   /** Extra content below the title line, such as meters. */
   children?: ReactNode
   onSelect?: () => void
+  /** Accessible name of the row button. Start it with the title. */
+  selectLabel?: string
   selected?: boolean
   className?: string
 }
@@ -27,6 +29,7 @@ function ListRow({
   trailing,
   children,
   onSelect,
+  selectLabel,
   selected = false,
   className,
 }: ListRowProps) {
@@ -64,6 +67,7 @@ function ListRow({
         {onSelect ? (
           <button
             type="button"
+            aria-label={selectLabel}
             aria-current={selected ? "true" : undefined}
             onClick={onSelect}
             className={cn(

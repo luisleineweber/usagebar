@@ -3,9 +3,9 @@ import type { ReactNode } from "react"
 import { Progress } from "@/components/ui/progress"
 import { StatusIndicator, type StatusTone } from "@/components/ui/status-indicator"
 import type { DataProvenance, QuotaWindow } from "@/lib/domain"
-import type { ProgressFormat } from "@/lib/plugin-types"
+import { formatAmount, formatPercent } from "@/lib/quota-format"
 import type { DisplayMode } from "@/lib/settings"
-import { cn, formatCountNumber, formatFixedPrecisionNumber } from "@/lib/utils"
+import { cn, formatCountNumber } from "@/lib/utils"
 
 const UNAVAILABLE_LABELS = {
   missing: "No data reported",
@@ -20,24 +20,6 @@ const FRESHNESS_LABELS = {
   retained: "Last known value",
 } satisfies Record<DataProvenance["freshness"], string | null>
 
-/** Keeps small and almost-full values distinct from an authoritative 0% or 100%. */
-function formatPercent(percent: number): string {
-  if (percent > 0 && percent < 1) return "<1%"
-  if (percent > 99 && percent < 100) return ">99%"
-  return `${Math.round(percent)}%`
-}
-
-function formatAmount(amount: number, format: ProgressFormat): string {
-  switch (format.kind) {
-    case "percent":
-      return formatPercent(amount)
-    case "dollars":
-      return `$${formatFixedPrecisionNumber(amount)}`
-    case "count":
-      return `${formatCountNumber(amount)} ${format.suffix}`
-  }
-}
-
 type QuotaMeterProps = {
   label: string
   /** Provider or account name. Makes the meter's accessible name unique on the page. */
@@ -49,6 +31,8 @@ type QuotaMeterProps = {
   status?: { tone: StatusTone; label: string }
   /** Position from 0 to 100 on the used scale that marks an even pace. */
   paceMarker?: number
+  /** The window ended after this reading, so a reached limit no longer applies. */
+  resetPassed?: boolean
   /** Usually a ResetLabel. */
   reset?: ReactNode
   refreshing?: boolean
@@ -63,6 +47,7 @@ function QuotaMeter({
   freshness = "fresh",
   status,
   paceMarker,
+  resetPassed = false,
   reset,
   refreshing,
   className,
@@ -107,7 +92,7 @@ function QuotaMeter({
       : format.kind === "percent"
         ? null
         : `of ${formatAmount(limit, format)}`
-  const isExhausted = limit !== null && used >= limit
+  const isExhausted = limit !== null && used >= limit && !resetPassed
   const shownStatus: QuotaMeterProps["status"] = isExhausted
     ? { tone: "danger", label: "Limit reached" }
     : status
