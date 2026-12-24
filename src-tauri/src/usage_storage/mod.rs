@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::{ops::Range, path::Path};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
+pub mod analytics;
 #[cfg(test)]
 mod tests;
 
