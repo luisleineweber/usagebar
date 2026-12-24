@@ -3,23 +3,22 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
-  value?: number
+  /** Percentage from 0 to 100. Required, so missing data can never render as zero. */
+  value: number
   indicatorColor?: string
   markerValue?: number
   refreshing?: boolean
 }
 
 const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
-  ({ className, value = 0, indicatorColor, markerValue, refreshing, ...props }, ref) => {
+  ({ className, value, indicatorColor, markerValue, refreshing, ...props }, ref) => {
     const clamped = Math.min(100, Math.max(0, value))
     const clampedMarker =
       typeof markerValue === "number" && Number.isFinite(markerValue)
         ? Math.min(100, Math.max(0, markerValue))
         : null
     const showMarker = clampedMarker !== null && clamped > 0 && clamped < 100
-    const indicatorStyle = indicatorColor
-      ? { backgroundColor: indicatorColor }
-      : undefined
+    const indicatorStyle = indicatorColor ? { backgroundColor: indicatorColor } : undefined
     const markerTransform =
       clampedMarker === null
         ? undefined
@@ -42,11 +41,14 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
         aria-valuenow={clamped}
         aria-valuemin={0}
         aria-valuemax={100}
-        className={cn("relative h-3 w-full overflow-hidden rounded-full bg-muted dark:bg-[#353537]", className)}
+        className={cn(
+          "relative h-3 w-full overflow-hidden rounded-full bg-meter-track forced-colors:border forced-colors:border-[CanvasText]",
+          className
+        )}
         {...props}
       >
         <div
-          className="h-full transition-all bg-primary"
+          className="h-full bg-primary transition-[width] duration-200 forced-colors:bg-[Highlight]!"
           style={{ width: `${clamped}%`, ...indicatorStyle }}
         />
         {showMarker && (
