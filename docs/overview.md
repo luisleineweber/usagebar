@@ -6,7 +6,9 @@ available now? `src/pages/overview.tsx` composes these blocks in order:
 1. **Needs attention.** One line per provider: failed update, reached limit,
    incident or a pace that ends before the reset. It is absent when there is
    nothing to report. If every provider has reached a limit, one summary names
-   the earliest known reset.
+   the earliest known reset. If several limits of a provider are at risk, the
+   line names the one that runs out first. A limit without a known time comes
+   after every limit with one.
 2. **Recommendation.** Present only with a receipt from the Rust engine.
 3. **Capacity.** Pinned metrics, then the providers in the user's order.
 4. **Upcoming resets.** A collapsed schedule, present from two resets.
