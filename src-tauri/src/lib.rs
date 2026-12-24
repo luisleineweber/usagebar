@@ -1,5 +1,6 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
+pub mod agent_monitor;
 mod analytics;
 #[cfg(target_os = "macos")]
 mod app_nap;
