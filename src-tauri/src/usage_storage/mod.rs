@@ -104,10 +104,14 @@ impl Store {
     pub fn open(directory: &Path) -> Result<Self, Error> {
         let mut db = Connection::open(directory.join("quota-history.sqlite3"))?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        match tx.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))? {
-            0 => tx.execute_batch(include_str!("001.sql"))?,
-            1 => (),
-            version => return Err(Error::UnsupportedVersion(version)),
+        let version = tx.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))?;
+        let migrations = [include_str!("001.sql"), include_str!("002.sql")];
+        let pending = usize::try_from(version)
+            .ok()
+            .and_then(|applied| migrations.get(applied..))
+            .ok_or(Error::UnsupportedVersion(version))?;
+        for migration in pending {
+            tx.execute_batch(migration)?;
         }
         tx.prepare(
             "SELECT provider, instance, window_id, observed_ms, source,
