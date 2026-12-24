@@ -69,10 +69,21 @@ describe("AgentMonitorView", () => {
   })
 
   it("labels a silent session with its last reported state", () => {
-    renderView(ready(s.staleApproval))
+    renderView(ready({ ...s.staleApproval, state: "waitingForInput" }))
     const row = getRow("Garden Notes")
     expect(within(row).getByText("No recent activity")).toBeVisible()
-    expect(row).toHaveTextContent("Last reported: Approval needed")
+    expect(row).toHaveTextContent("Last reported: Waiting for input")
+  })
+
+  it("shows an unconfirmed approval in its own group and weaker than a confirmed one", () => {
+    renderView(ready(s.approval, s.staleApproval))
+    const group = screen.getByRole("region", { name: "Approval unconfirmed" })
+    const status = within(group).getByText("Approval needed, unconfirmed").parentElement
+    expect(status).not.toHaveClass("border-warning")
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "1 waiting for approval · 1 approval unconfirmed"
+    )
+    expect(screen.getByRole("button", { name: "Needs attention (2)" })).toBeVisible()
   })
 
   it("does not call an ended session completed", () => {
@@ -226,6 +237,44 @@ describe("AgentMonitorTray", () => {
     renderTray(ready(s.working, s.subagentApproval))
     expect(getRow("luis-dashboard")).toHaveTextContent("Codex subagent")
     expect(screen.getByText("Approval needed")).toBeVisible()
+  })
+
+  it("keeps an unconfirmed approval above more active sessions than fit", () => {
+    const active = Array.from({ length: 4 }, (_, index) => ({
+      ...s.working,
+      sessionId: `active-${index}`,
+      project: `Active ${index}`,
+    }))
+    renderTray(ready(...active, s.staleApproval))
+    const rows = screen.getAllByRole("listitem")
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent("Garden Notes")
+    expect(rows[0]).toHaveTextContent("Approval needed, unconfirmed")
+    expect(screen.getByRole("status")).toHaveTextContent("1 approval unconfirmed · 4 active")
+    expect(screen.getByRole("button", { name: "Open (2 more) agent sessions" })).toBeVisible()
+  })
+
+  it("puts a confirmed approval above an unconfirmed one", () => {
+    renderTray(ready(s.working, s.staleApproval, s.approval))
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("UsageBar"),
+      expect.stringContaining("Garden Notes"),
+      expect.stringContaining("luis-dashboard"),
+    ])
+  })
+
+  it("shows the unconfirmed approval of a subagent, not its active parent", () => {
+    renderTray(
+      ready(s.working, { ...s.subagentApproval, lastActivityMs: s.staleApproval.lastActivityMs })
+    )
+    expect(getRow("luis-dashboard")).toHaveTextContent("Codex subagent")
+    expect(screen.getByText("Approval needed, unconfirmed")).toBeVisible()
+  })
+
+  it.each(["waitingForInput", "working"] as const)("does not list a silent %s session", (state) => {
+    renderTray(ready({ ...s.staleApproval, state }))
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent("1 without recent activity")
   })
 
   it("names a subagent whose parent is not tracked", () => {

@@ -47,7 +47,8 @@ export type AgentMonitorData =
     }
 
 export type AttentionKind = "approval" | "input" | "failed"
-export type SessionPhase = "attention" | "active" | "stale" | "finished"
+/** `unconfirmed` is an approval request without recent events. It can still be open. */
+export type SessionPhase = "attention" | "unconfirmed" | "active" | "stale" | "finished"
 
 export type SessionView = {
   key: string
@@ -73,7 +74,11 @@ export type SessionTree = SessionView & {
   subagents: SessionView[]
 }
 
-export type SessionSummary = Record<AttentionKind, number> & { active: number; stale: number }
+export type SessionSummary = Record<AttentionKind, number> & {
+  unconfirmedApproval: number
+  active: number
+  stale: number
+}
 export type SessionGrouping = "status" | "project" | "agent"
 export type SessionGroup = { id: string; title: string; trees: SessionTree[] }
 
@@ -85,10 +90,11 @@ export const AGENT_LABELS = {
 /** A long tool call sends no events, so a shorter limit would mark healthy sessions as silent. */
 export const DEFAULT_STALE_AFTER_MS = 30 * 60 * 1000
 
-const PHASES = ["attention", "active", "stale", "finished"] as const
+const PHASES = ["attention", "unconfirmed", "active", "stale", "finished"] as const
 const ATTENTION_KINDS = ["approval", "input", "failed"] as const
 const PHASE_TITLES = {
   attention: "Needs attention",
+  unconfirmed: "Approval unconfirmed",
   active: "Active",
   stale: "No recent activity",
   finished: "Recently finished",
@@ -118,7 +124,11 @@ function getDurationMs(
 ): number | null {
   if (session.startedAtMs === null) return null
   // Without recent events, the time since the last one is not proven session time.
-  const ended = phase === "stale" || phase === "finished" || session.state === "failed"
+  const ended =
+    phase === "unconfirmed" ||
+    phase === "stale" ||
+    phase === "finished" ||
+    session.state === "failed"
   const endMs = ended ? (session.completedAtMs ?? session.lastActivityMs) : nowMs
   return endMs >= session.startedAtMs ? endMs - session.startedAtMs : null
 }
@@ -141,7 +151,9 @@ function toView(
     reported.phase !== "finished" &&
     state !== "failed" &&
     nowMs - session.lastActivityMs >= staleAfterMs
-  const phase = isStale ? "stale" : reported.phase
+  // An approval blocks the agent, so silence does not prove that it was answered.
+  const canStillBlock = state === "waitingForApproval" && parent?.state !== "disconnected"
+  const phase = isStale ? (canStillBlock ? "unconfirmed" : "stale") : reported.phase
   return {
     key:
       session.parentSessionId === null
@@ -217,9 +229,9 @@ export function buildSessionTrees(
           attentionRank([a]) - attentionRank([b]) ||
           compareWithinPhase(a, b, a.phase)
       )
-      // A silent subagent says nothing about its parent. Only confirmed states move the tree.
+      // Other silent subagents say nothing about their parent, so they do not move the tree.
       const treePhase =
-        (["attention", "active"] as const).find((phase) =>
+        (["attention", "unconfirmed", "active"] as const).find((phase) =>
           [view, ...subagents].some((member) => member.phase === phase)
         ) ?? view.phase
       return { ...view, treePhase, subagents }
@@ -239,13 +251,15 @@ export function treeNeedsAttention(tree: SessionTree): boolean {
 
 /** Attention counts include subagents. The other counts are top-level sessions. */
 export function summarizeSessions(trees: readonly SessionTree[]): SessionSummary {
-  const waiting = trees.flatMap(members).filter((member) => member.phase === "attention")
+  const all = trees.flatMap(members)
+  const waiting = all.filter((member) => member.phase === "attention")
   const countKind = (kind: AttentionKind) =>
     waiting.filter((member) => member.attention === kind).length
   return {
     approval: countKind("approval"),
     input: countKind("input"),
     failed: countKind("failed"),
+    unconfirmedApproval: all.filter((member) => member.phase === "unconfirmed").length,
     active: trees.filter((tree) => tree.treePhase === "active").length,
     stale: trees.filter((tree) => tree.treePhase === "stale").length,
   }
@@ -257,6 +271,8 @@ export function describeSummary(summary: SessionSummary): string {
     summary.approval > 0 && `${summary.approval} waiting for approval`,
     summary.input > 0 && `${summary.input} waiting for input`,
     summary.failed > 0 && `${summary.failed} failed`,
+    summary.unconfirmedApproval > 0 &&
+      `${summary.unconfirmedApproval} ${summary.unconfirmedApproval === 1 ? "approval" : "approvals"} unconfirmed`,
     summary.active > 0 && `${summary.active} active`,
     summary.stale > 0 && `${summary.stale} without recent activity`,
   ].filter(Boolean)

@@ -33,8 +33,8 @@ describe("buildSessionTrees", () => {
       "claude-usagebar",
       "codex-pokemon",
       "claude-failed",
-      "codex-dashboard",
       "claude-stale",
+      "codex-dashboard",
       "claude-vinyl",
       "codex-ended",
     ])
@@ -97,10 +97,48 @@ describe("buildSessionTrees", () => {
 describe("staleness", () => {
   it.each([
     [DEFAULT_STALE_AFTER_MS - 1, "attention"],
-    [DEFAULT_STALE_AFTER_MS, "stale"],
-  ] as const)("maps a silence of %d ms to %s", (silence, phase) => {
+    [DEFAULT_STALE_AFTER_MS, "unconfirmed"],
+    [DEFAULT_STALE_AFTER_MS + 1, "unconfirmed"],
+  ] as const)("maps an approval that is silent for %d ms to %s", (silence, phase) => {
     const [tree] = build({ ...s.approval, lastActivityMs: AGENT_NOW - silence })
-    expect(tree.phase).toBe(phase)
+    expect(tree).toMatchObject({ phase, treePhase: phase })
+  })
+
+  it.each(["waitingForInput", "working", "starting", "idle"] as const)(
+    "maps a silent %s session to stale",
+    (state) => {
+      expect(build({ ...s.staleApproval, state })[0].phase).toBe("stale")
+    }
+  )
+
+  it("raises an active parent for an unconfirmed approval of a subagent", () => {
+    const silent = { ...s.subagentApproval, lastActivityMs: s.staleApproval.lastActivityMs }
+    const trees = build(s.working, silent)
+    expect(trees[0]).toMatchObject({ phase: "active", treePhase: "unconfirmed" })
+    expect(describeSummary(summarizeSessions(trees))).toBe("1 approval unconfirmed")
+  })
+
+  it.each([0, 45 * 60_000])(
+    "drops an unconfirmed approval when its parent disconnected %d ms after it",
+    (delay) => {
+      const silent = { ...s.subagentApproval, lastActivityMs: AGENT_NOW - 60 * 60_000 }
+      const parent = {
+        ...s.disconnected,
+        sessionId: "codex-dashboard",
+        lastActivityMs: silent.lastActivityMs + delay,
+      }
+      expect(build(parent, silent)[0].treePhase).toBe("finished")
+    }
+  )
+
+  it("drops an unconfirmed approval when the disconnect of its parent has an older time", () => {
+    const parent = {
+      ...s.disconnected,
+      sessionId: "codex-dashboard",
+      lastActivityMs: AGENT_NOW - 90 * 60_000,
+    }
+    const silent = { ...s.subagentApproval, lastActivityMs: AGENT_NOW - 60 * 60_000 }
+    expect(build(parent, silent)[0].treePhase).toBe("finished")
   })
 
   it.each(["completed", "failed", "disconnected"] as const)("does not apply to %s", (state) => {
@@ -111,7 +149,11 @@ describe("staleness", () => {
   it("keeps a silent approval in the attention filter, but not in the confirmed count", () => {
     const trees = build(s.staleApproval)
     expect(treeNeedsAttention(trees[0])).toBe(true)
-    expect(summarizeSessions(trees)).toMatchObject({ approval: 0, stale: 1 })
+    expect(summarizeSessions(trees)).toMatchObject({
+      approval: 0,
+      unconfirmedApproval: 1,
+      stale: 0,
+    })
   })
 })
 
@@ -155,7 +197,14 @@ describe("summary and groups", () => {
   it("counts attention per subagent and active work per session", () => {
     const trees = build(s.working, s.subagentApproval, s.approval, s.unreported, s.completed)
     const summary = summarizeSessions(trees)
-    expect(summary).toEqual({ approval: 2, input: 0, failed: 0, active: 1, stale: 0 })
+    expect(summary).toEqual({
+      approval: 2,
+      input: 0,
+      failed: 0,
+      unconfirmedApproval: 0,
+      active: 1,
+      stale: 0,
+    })
     expect(describeSummary(summary)).toBe("2 waiting for approval · 1 active")
   })
 

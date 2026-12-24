@@ -58,7 +58,7 @@ function AgentMonitorTray({
   const headingId = useId()
   // After a failed update, old states are not current. The full view shows them with their age.
   const trees = data.state === "ready" ? buildSessionTrees(data.sessions, nowMs, staleAfterMs) : []
-  const open = trees.filter((tree) => tree.treePhase === "attention" || tree.treePhase === "active")
+  const open = trees.filter((tree) => tree.treePhase !== "stale" && tree.treePhase !== "finished")
   const visible = open.slice(0, TRAY_LIMIT)
   const hiddenCount = open.length - visible.length
 
@@ -88,9 +88,7 @@ function AgentMonitorTray({
                 key={tree.key}
                 className="py-1"
                 title={tree.project ?? "Project not reported"}
-                description={
-                  member === tree && !member.parentMissing ? agent : `${agent} subagent`
-                }
+                description={member === tree && !member.parentMissing ? agent : `${agent} subagent`}
                 trailing={<SessionStatus session={member} />}
               />
             )

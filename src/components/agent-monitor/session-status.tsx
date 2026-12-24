@@ -29,6 +29,12 @@ const STATUSES = {
 } satisfies Record<AgentSessionState, { tone: StatusTone; label: string; icon?: LucideIcon }>
 
 function SessionStatus({ session }: { session: SessionView }) {
+  if (session.phase === "unconfirmed") {
+    // Neutral and without an outline, because nothing confirms that the request is still open.
+    return (
+      <StatusIndicator tone="neutral" label="Approval needed, unconfirmed" icon={ShieldAlert} />
+    )
+  }
   if (session.phase === "stale" && session.state !== "unknown") {
     return (
       <span className="flex min-w-0 flex-col items-start">
