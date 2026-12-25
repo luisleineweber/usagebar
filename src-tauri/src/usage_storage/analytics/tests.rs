@@ -216,3 +216,15 @@ fn large_overlap_query() {
     assert_eq!(report.overlapping_local_rows, 10000);
     assert_eq!(report.totals.metrics.requests, Some(10000.));
 }
+
+#[test]
+fn the_running_day_does_not_cross_a_period_that_ends_now() {
+    let a = account("a");
+    let mut e = entry();
+    e.period_start = "2024-04-01T00:00:00Z".into();
+    e.period_end = "2024-04-02T00:00:00Z".into();
+    let rows = [row(&a, &e)];
+    let report = query(&rows, Period::Last7, now(), &TimeZone::UTC, By::Day).unwrap();
+    assert!(!report.totals.crosses_boundary);
+    assert_eq!(report.totals.active_days, Some(1));
+}

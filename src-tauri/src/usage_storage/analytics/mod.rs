@@ -234,7 +234,8 @@ impl<'a> ParsedRows<'a> {
                 hour: same_hour.then(|| format!("{:02}", local.hour())),
                 entry: Cow::Borrowed(row.entry),
                 identity: &parsed.identity,
-                crosses: a < range.start || b > range.end,
+                // A row of the running day ends after now, but holds no usage from the future.
+                crosses: a < range.start || (b > range.end && range.end < now_ms),
             });
         }
         for intervals in coverage.values_mut() {
