@@ -13,7 +13,10 @@ pub use calendar::{Period, bounds};
 use jiff::{Timestamp, tz::TimeZone};
 pub use quota::{Cycle, quota_cycles};
 use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+};
 
 /// One normalized row from a single snapshot per account and origin.
 pub struct Row<'a> {
@@ -66,6 +69,17 @@ pub struct Report {
     pub overlapping_local_rows: usize,
 }
 
+/// A validated row with its instants, so that several reports parse each row once.
+struct ParsedRow<'a> {
+    row: &'a Row<'a>,
+    scope: (&'a str, &'a str),
+    start: Timestamp,
+    end: Timestamp,
+    identity: String,
+}
+
+pub struct ParsedRows<'a>(Vec<ParsedRow<'a>>);
+
 struct Selected<'a> {
     row: &'a Row<'a>,
     scope: (&'a str, &'a str),
@@ -74,8 +88,8 @@ struct Selected<'a> {
     day: Option<String>,
     hour: Option<String>,
     weekday: Option<String>,
-    entry: Entry,
-    identity: String,
+    entry: Cow<'a, Entry>,
+    identity: &'a str,
     crosses: bool,
 }
 
@@ -124,7 +138,7 @@ fn summarize(rows: &[&Selected], period_totals: bool) -> Summary {
         }
     }
     metrics.set_total_tokens(history_total_tokens(
-        rows.iter().map(|r| (r.identity.as_str(), &r.entry)),
+        rows.iter().map(|r| (r.identity, r.entry.as_ref())),
         period_totals,
     ));
     Summary {
@@ -146,110 +160,141 @@ pub fn query(
     zone: &TimeZone,
     by: By,
 ) -> Result<Report, Error> {
-    let range = bounds(period, now_ms, zone)?;
-    let mut selected = Vec::new();
-    let mut coverage = BTreeMap::<_, Intervals>::new();
-    for row in rows {
-        let scope = scope(row.instance)?;
-        let parse = |s: &str| {
-            s.parse::<Timestamp>()
+    ParsedRows::parse(rows)?.query(period, now_ms, zone, by)
+}
+
+impl<'a> ParsedRows<'a> {
+    pub fn parse(rows: &'a [Row<'a>]) -> Result<Self, Error> {
+        let instant = |text: &str| {
+            text.parse::<Timestamp>()
                 .map_err(|_| Error::Invalid("invalid history timestamp"))
         };
-        let start = parse(&row.entry.period_start)?;
-        let end = parse(&row.entry.period_end)?;
-        let (a, b) = (start.as_millisecond(), end.as_millisecond());
-        if a >= b {
-            return Err(Error::Invalid("empty history interval"));
-        }
-        if range.is_empty() || b <= range.start || a >= range.end {
-            continue;
-        }
-        if !row.local {
-            for (cost, reports) in [
-                (true, row.entry.reports_cost()),
-                (false, row.entry.reports_usage()),
-            ] {
-                if reports {
-                    coverage.entry((scope, cost)).or_default().push((a, b));
+        rows.iter()
+            .map(|row| {
+                let scope = scope(row.instance)?;
+                let start = instant(&row.entry.period_start)?;
+                let end = instant(&row.entry.period_end)?;
+                if start.as_millisecond() >= end.as_millisecond() {
+                    return Err(Error::Invalid("empty history interval"));
+                }
+                Ok(ParsedRow {
+                    row,
+                    scope,
+                    start,
+                    end,
+                    identity: serde_json::to_string(&(scope, row.local))?,
+                })
+            })
+            .collect::<Result<_, _>>()
+            .map(Self)
+    }
+
+    pub fn query(
+        &self,
+        period: Period,
+        now_ms: i64,
+        zone: &TimeZone,
+        by: By,
+    ) -> Result<Report, Error> {
+        let range = bounds(period, now_ms, zone)?;
+        let mut selected = Vec::new();
+        let mut coverage = BTreeMap::<_, Intervals>::new();
+        for parsed in &self.0 {
+            let ParsedRow {
+                row, scope, start, ..
+            } = parsed;
+            let (row, scope) = (*row, *scope);
+            let (a, b) = (start.as_millisecond(), parsed.end.as_millisecond());
+            if range.is_empty() || b <= range.start || a >= range.end {
+                continue;
+            }
+            if !row.local {
+                for (cost, reports) in [
+                    (true, row.entry.reports_cost()),
+                    (false, row.entry.reports_usage()),
+                ] {
+                    if reports {
+                        coverage.entry((scope, cost)).or_default().push((a, b));
+                    }
                 }
             }
+            let local = start.to_zoned(zone.clone());
+            let last = Timestamp::from_millisecond(b - 1)
+                .map_err(|_| Error::Invalid("invalid end"))?
+                .to_zoned(zone.clone());
+            let same_day = local.date() == last.date();
+            let same_hour = same_day && local.hour() == last.hour();
+            selected.push(Selected {
+                row,
+                scope,
+                start: a,
+                end: b,
+                day: same_day.then(|| local.date().to_string()),
+                weekday: same_day.then(|| local.weekday().to_monday_one_offset().to_string()),
+                hour: same_hour.then(|| format!("{:02}", local.hour())),
+                entry: Cow::Borrowed(row.entry),
+                identity: &parsed.identity,
+                crosses: a < range.start || b > range.end,
+            });
         }
-        let local = start.to_zoned(zone.clone());
-        let last = Timestamp::from_millisecond(b - 1)
-            .map_err(|_| Error::Invalid("invalid end"))?
-            .to_zoned(zone.clone());
-        let same_day = local.date() == last.date();
-        let same_hour = same_day && local.hour() == last.hour();
-        selected.push(Selected {
-            row,
-            scope,
-            start: a,
-            end: b,
-            day: same_day.then(|| local.date().to_string()),
-            weekday: same_day.then(|| local.weekday().to_monday_one_offset().to_string()),
-            hour: same_hour.then(|| format!("{:02}", local.hour())),
-            entry: row.entry.clone(),
-            identity: serde_json::to_string(&(scope, row.local))?,
-            crosses: a < range.start || b > range.end,
+        for intervals in coverage.values_mut() {
+            intervals.sort_unstable();
+            let mut max = i64::MIN;
+            for (_, end) in intervals {
+                max = max.max(*end);
+                *end = max;
+            }
+        }
+        let mut skipped = 0;
+        selected.retain_mut(|r| {
+            if !r.row.local {
+                return true;
+            }
+            let overlaps = |cost| {
+                coverage.get(&(r.scope, cost)).is_some_and(|v| {
+                    let n = v.partition_point(|&(start, _)| start < r.end);
+                    n > 0 && v[n - 1].1 > r.start
+                })
+            };
+            let cost = r.entry.reports_cost() && overlaps(true);
+            let usage = r.entry.reports_usage() && overlaps(false);
+            if cost || usage {
+                skipped += 1;
+            }
+            match (
+                r.entry.reports_cost() && !cost,
+                r.entry.reports_usage() && !usage,
+            ) {
+                (false, false) => return false,
+                (true, false) => r.entry.to_mut().scope = Some(Lane::Cost),
+                (false, true) => r.entry.to_mut().scope = Some(Lane::Usage),
+                _ => (),
+            }
+            true
         });
+        let mut groups = BTreeMap::<_, Vec<_>>::new();
+        for r in &selected {
+            groups.entry(r.key(by)).or_default().push(r);
+        }
+        Ok(Report {
+            start_ms: range.start,
+            end_ms: range.end,
+            totals: summarize(&selected.iter().collect::<Vec<_>>(), true),
+            groups: groups
+                .into_iter()
+                .map(|(key, rows)| {
+                    (
+                        key,
+                        summarize(
+                            &rows,
+                            !matches!(by, By::Model | By::Session | By::Repository),
+                        ),
+                    )
+                })
+                .collect(),
+            overlapping_local_rows: skipped,
+        })
     }
-    for intervals in coverage.values_mut() {
-        intervals.sort_unstable();
-        let mut max = i64::MIN;
-        for (_, end) in intervals {
-            max = max.max(*end);
-            *end = max;
-        }
-    }
-    let mut skipped = 0;
-    selected.retain_mut(|r| {
-        if !r.row.local {
-            return true;
-        }
-        let overlaps = |cost| {
-            coverage.get(&(r.scope, cost)).is_some_and(|v| {
-                let n = v.partition_point(|&(start, _)| start < r.end);
-                n > 0 && v[n - 1].1 > r.start
-            })
-        };
-        let cost = r.entry.reports_cost() && overlaps(true);
-        let usage = r.entry.reports_usage() && overlaps(false);
-        if cost || usage {
-            skipped += 1;
-        }
-        match (
-            r.entry.reports_cost() && !cost,
-            r.entry.reports_usage() && !usage,
-        ) {
-            (false, false) => return false,
-            (true, false) => r.entry.scope = Some(Lane::Cost),
-            (false, true) => r.entry.scope = Some(Lane::Usage),
-            _ => (),
-        }
-        true
-    });
-    let mut groups = BTreeMap::<_, Vec<_>>::new();
-    for r in &selected {
-        groups.entry(r.key(by)).or_default().push(r);
-    }
-    Ok(Report {
-        start_ms: range.start,
-        end_ms: range.end,
-        totals: summarize(&selected.iter().collect::<Vec<_>>(), true),
-        groups: groups
-            .into_iter()
-            .map(|(key, rows)| {
-                (
-                    key,
-                    summarize(
-                        &rows,
-                        !matches!(by, By::Model | By::Session | By::Repository),
-                    ),
-                )
-            })
-            .collect(),
-        overlapping_local_rows: skipped,
-    })
 }
 
 pub fn weekly_recap(rows: &[Row], now_ms: i64, zone: &TimeZone) -> Result<Report, Error> {

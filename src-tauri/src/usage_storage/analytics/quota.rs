@@ -15,6 +15,10 @@ pub struct Cycle {
     pub estimated_unused_at_reset: Option<f64>,
 }
 
+/// A window that has not started yet reports zero use and a reset one full period ahead,
+/// which moves with every probe. Such a reading announces no cycle.
+const NOT_STARTED_TOLERANCE_MS: i64 = 120_000;
+
 /// One result per observed reset. No interpolation across missing cycles.
 pub fn quota_cycles(
     store: &Store,
@@ -52,8 +56,13 @@ pub fn quota_cycles(
         if *limit <= 0.
             || *used < 0.
             || reset_ms <= sample.observed_at_ms
-            || w.period_duration_ms
-                .is_some_and(|d| reset_ms - sample.observed_at_ms > d)
+            || w.period_duration_ms.is_some_and(|d| {
+                let ahead = reset_ms - sample.observed_at_ms;
+                ahead > d
+                    || (*used == 0.
+                        && d > NOT_STARTED_TOLERANCE_MS
+                        && ahead >= d - NOT_STARTED_TOLERANCE_MS)
+            })
         {
             return;
         }
