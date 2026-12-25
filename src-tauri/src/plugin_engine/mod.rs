@@ -100,6 +100,16 @@ fn is_dir_empty(path: &Path) -> bool {
     }
 }
 
+/// True when the size and modification time match, which `std::fs::copy` keeps on Windows.
+/// Writing every plugin again made each start wait more than a second for file scans.
+fn is_same_copy(src: &Path, dst: &Path) -> bool {
+    let stamp = |path: &Path| {
+        let metadata = std::fs::metadata(path).ok()?;
+        Some((metadata.len(), metadata.modified().ok()?))
+    };
+    stamp(src).is_some_and(|source| stamp(dst) == Some(source))
+}
+
 fn copy_dir_recursive(src: &Path, dst: &Path) {
     match std::fs::read_dir(src) {
         Ok(entries) => {
@@ -133,7 +143,7 @@ fn copy_dir_recursive(src: &Path, dst: &Path) {
                         continue;
                     }
                     copy_dir_recursive(&src_path, &dst_path);
-                } else if file_type.is_file() {
+                } else if file_type.is_file() && !is_same_copy(&src_path, &dst_path) {
                     if let Err(err) = std::fs::copy(&src_path, &dst_path) {
                         log::warn!(
                             "failed to copy {} to {}: {}",
@@ -148,5 +158,42 @@ fn copy_dir_recursive(src: &Path, dst: &Path) {
         Err(err) => {
             log::warn!("failed to read dir {}: {}", src.display(), err);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::copy_dir_recursive;
+    use std::fs::{self, File, FileTimes};
+    use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn bundled_plugins_replace_only_changed_copies() {
+        let root = std::env::temp_dir().join(format!("usagebar-plugins-{}", uuid::Uuid::new_v4()));
+        let (src, dst) = (root.join("bundled"), root.join("installed"));
+        fs::create_dir_all(src.join("demo")).unwrap();
+        fs::create_dir_all(&dst).unwrap();
+        let (source, copy) = (src.join("demo/plugin.js"), dst.join("demo/plugin.js"));
+        let write = |path: &std::path::Path, text: &str, at: SystemTime| {
+            fs::write(path, text).unwrap();
+            let file = File::options().write(true).open(path).unwrap();
+            file.set_times(FileTimes::new().set_modified(at)).unwrap();
+        };
+        let first = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+
+        write(&source, "one", first);
+        copy_dir_recursive(&src, &dst);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "one");
+
+        // An update can keep the size of a file.
+        write(&source, "two", first + Duration::from_secs(60));
+        copy_dir_recursive(&src, &dst);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "two");
+
+        // An unchanged file is not written again.
+        write(&copy, "2.0", first + Duration::from_secs(60));
+        copy_dir_recursive(&src, &dst);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "2.0");
+        fs::remove_dir_all(root).unwrap();
     }
 }
