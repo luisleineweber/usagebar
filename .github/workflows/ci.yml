@@ -152,8 +152,11 @@ jobs:
       - name: Run publish workflow tests
         run: node --test scripts/publish-workflow.test.mjs
 
-      - name: Prepare CLI sidecar
-        run: bun run prepare:cli-sidecar
+      - name: Skip the release CLI sidecar
+        # tauri-build fails when a configured externalBin is missing. The steps below use the
+        # debug profile and never run the sidecar. publish.yml builds the real one.
+        shell: bash
+        run: echo 'TAURI_CONFIG={"bundle":{"externalBin":[]}}' >> "$GITHUB_ENV"
 
       - name: Enforce Rust formatting contract
         run: bun run format:rust:check
