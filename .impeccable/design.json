@@ -7,7 +7,7 @@
       "light-background": {
         "role": "neutral",
         "displayName": "Work Surface",
-        "canonical": "oklch(1 0 0)"
+        "canonical": "oklch(0.985 0.002 247.839)"
       },
       "light-foreground": {
         "role": "neutral",
@@ -21,8 +21,48 @@
       },
       "dark-accent": {
         "role": "primary",
-        "displayName": "Signal Lime",
-        "canonical": "#bfff00"
+        "displayName": "Signal Blue",
+        "canonical": "#86c5ff"
+      },
+      "light-success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "oklch(0.48 0.12 150)"
+      },
+      "dark-success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "oklch(0.8 0.15 150)"
+      },
+      "light-warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "oklch(0.49 0.11 65)"
+      },
+      "dark-warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "oklch(0.83 0.13 80)"
+      },
+      "light-info": {
+        "role": "status",
+        "displayName": "Info",
+        "canonical": "oklch(0.49 0.13 250)"
+      },
+      "dark-info": {
+        "role": "status",
+        "displayName": "Info",
+        "canonical": "#86c5ff"
+      },
+      "light-destructive": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "oklch(0.51 0.21 27.325)"
+      },
+      "dark-destructive": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "#f98080"
       }
     },
     "typographyMeta": {
@@ -108,6 +148,11 @@
       {
         "name": "The Signal Rule",
         "body": "Accent and semantic colors indicate selection, provider identity, progress, or system state. They are not decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Evidence Rule",
+        "body": "Missing, unknown, unsupported, and inactive data use the neutral tone and a text label. They never use a meter, a zero, or a success tone.",
         "section": "colors"
       },
       {
