@@ -182,16 +182,38 @@ fn future_database_is_left_intact() {
     let dir = directory();
     let mut store = Store::open(&dir).unwrap();
     store.record(&account(None), &sample(15)).unwrap();
-    store.0.execute_batch("PRAGMA user_version=2").unwrap();
+    store.0.execute_batch("PRAGMA user_version=3").unwrap();
     drop(store);
     assert!(matches!(
         Store::open(&dir),
-        Err(Error::UnsupportedVersion(2))
+        Err(Error::UnsupportedVersion(3))
     ));
     let db = Connection::open(dir.join("quota-history.sqlite3")).unwrap();
     assert_eq!(
         db.query_row("SELECT observed_ms FROM quota", [], |r| r.get::<_, i64>(0))
             .unwrap(),
         15
+    );
+}
+
+#[test]
+fn version_1_database_gains_subscriptions_and_keeps_quota_rows() {
+    let dir = directory();
+    let path = dir.join("quota-history.sqlite3");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(include_str!("001.sql")).unwrap();
+    let mut store = Store(db);
+    store.record(&account(None), &sample(15)).unwrap();
+    drop(store);
+    for _ in 0..2 {
+        let store = Store::open(&dir).unwrap();
+        assert_eq!(read(&store, &account(None), None), [sample(15)]);
+        assert!(store.plans("example").unwrap().is_empty());
+    }
+    let db = Connection::open(path).unwrap();
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        2
     );
 }
