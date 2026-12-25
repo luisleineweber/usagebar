@@ -177,8 +177,17 @@ html:is([data-window="settings"], [data-window="workspace"]),
 html:is([data-window="settings"], [data-window="workspace"]) body,
 html:is([data-window="settings"], [data-window="workspace"]) #root {
   min-height: 100%;
-  overflow: auto;
   background: var(--background);
+}
+
+/* These windows scroll as one page. A second scroll container would add a second scrollbar. */
+html:is([data-window="settings"], [data-window="workspace"]) {
+  overflow: auto;
+}
+html:is([data-window="settings"], [data-window="workspace"]) body,
+html:is([data-window="settings"], [data-window="workspace"]) #root {
+  height: auto;
+  overflow: visible;
 }
 
 /* Hide scrollbar track globally */

@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState, type ComponentType } from "react"
+import { useEffect, useState, type ComponentType } from "react"
 
 import { LazyView } from "@/components/lazy-view"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -11,15 +11,17 @@ import {
   isWorkspaceView,
   type WorkspaceView,
 } from "@/lib/workspace-ipc"
+import AgentsPage from "@/pages/workspace/agents"
+import AnalyticsPage from "@/pages/workspace/analytics"
+import SubscriptionsPage from "@/pages/workspace/subscriptions"
 
 const EVENTS = [WORKSPACE_OPEN_EVENT]
+// Not lazy: React keeps a loading state on screen for at least 300 ms, which every first tab
+// change would show for a few kilobytes of local code.
 const VIEWS = {
-  analytics: { label: "Analytics", Page: lazy(() => import("@/pages/workspace/analytics")) },
-  subscriptions: {
-    label: "Subscriptions",
-    Page: lazy(() => import("@/pages/workspace/subscriptions")),
-  },
-  agents: { label: "Agents", Page: lazy(() => import("@/pages/workspace/agents")) },
+  analytics: { label: "Analytics", Page: AnalyticsPage },
+  subscriptions: { label: "Subscriptions", Page: SubscriptionsPage },
+  agents: { label: "Agents", Page: AgentsPage },
 } satisfies Record<WorkspaceView, { label: string; Page: ComponentType<{ active: boolean }> }>
 
 function initialView(): WorkspaceView {
