@@ -58,7 +58,8 @@ impl Monitor {
             .truncate(false)
             .write(true)
             .open(path.with_extension("lock"))?;
-        lock.lock()?;
+        // `File::lock` needs a newer Rust than this project supports.
+        fs4::fs_std::FileExt::lock_exclusive(&lock)?;
         let mut monitor = Self::load(path)?;
         let result = change(&mut monitor);
         let snapshot = Snapshot {
