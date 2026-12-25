@@ -31,6 +31,14 @@ fn build_settings_window_path(tab: &str, provider_id: Option<&str>) -> String {
     path
 }
 
+pub(crate) fn app_icon(app_handle: &AppHandle) -> Result<Image<'static>, String> {
+    let path = app_handle
+        .path()
+        .resolve(APP_ICON_RESOURCE, BaseDirectory::Resource)
+        .map_err(|error| format!("failed to resolve app icon: {}", error))?;
+    Image::from_path(path).map_err(|error| format!("failed to load app icon: {}", error))
+}
+
 pub fn open(
     app_handle: &AppHandle,
     tab: Option<String>,
@@ -61,12 +69,7 @@ pub fn open(
             .map_err(|error| format!("failed to focus settings window: {}", error))?;
     } else {
         let path = build_settings_window_path(&normalized_tab, normalized_provider_id.as_deref());
-        let app_icon_path = app_handle
-            .path()
-            .resolve(APP_ICON_RESOURCE, BaseDirectory::Resource)
-            .map_err(|error| format!("failed to resolve app icon: {}", error))?;
-        let app_icon = Image::from_path(app_icon_path)
-            .map_err(|error| format!("failed to load app icon: {}", error))?;
+        let app_icon = app_icon(app_handle)?;
         let window = WebviewWindowBuilder::new(
             app_handle,
             SETTINGS_WINDOW_LABEL,
