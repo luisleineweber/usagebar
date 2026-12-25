@@ -56,6 +56,7 @@ describe("HookSetup", () => {
 
     repair.focus()
     await user.click(screen.getByRole("button", { name: "Remove Claude Code hooks" }))
+    await user.click(screen.getByRole("button", { name: "Remove hooks from Claude Code" }))
     expect(heading).toHaveFocus()
   })
 
@@ -68,11 +69,19 @@ describe("HookSetup", () => {
     expect(screen.getByText(/trust the new hooks/)).toBeVisible()
   })
 
-  it("removes installed hooks", async () => {
+  it("removes installed hooks only after the review", async () => {
     const user = userEvent.setup()
     const { onRemove } = renderSetup({ ...off, status: "on" })
     expect(screen.queryByRole("button", { name: /Set up/ })).not.toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Remove Claude Code hooks" }))
+    const remove = screen.getByRole("button", { name: "Remove Claude Code hooks" })
+    await user.click(remove)
+    expect(screen.getByRole("group")).toHaveTextContent(off.configPath)
+    await user.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(remove).toHaveFocus()
+    expect(onRemove).not.toHaveBeenCalled()
+
+    await user.click(remove)
+    await user.click(screen.getByRole("button", { name: "Remove hooks from Claude Code" }))
     expect(onRemove).toHaveBeenCalledExactlyOnceWith("claudeCode")
   })
 

@@ -28,6 +28,7 @@ export type AgentHookSetup = {
 type HookSetupActions = {
   /** Runs only after the user agrees to the reviewed change. */
   onAdd: (agent: AgentKind) => void
+  /** Runs only after the user agrees to the reviewed change. */
   onRemove: (agent: AgentKind) => void
   onCheck: (agent: AgentKind) => void
 }
@@ -61,36 +62,56 @@ function getReviewFacts(configPath: string) {
   ]
 }
 
+type HookChange = "add" | "remove"
+
+function getRemovalFacts(configPath: string) {
+  return [
+    { term: "Changed file", detail: configPath },
+    {
+      term: "What UsageBar removes",
+      detail:
+        "Only the entries that it added. Your other hooks and settings stay. The order and spacing of the file can change.",
+    },
+    {
+      term: "What changes",
+      detail: "UsageBar no longer sees new sessions or state changes of this agent.",
+    },
+  ]
+}
+
 function HookReview({
   setup,
+  change,
   onConfirm,
   onCancel,
 }: {
   setup: AgentHookSetup
+  change: HookChange
   onConfirm: () => void
   onCancel: () => void
 }) {
   const headingId = useId()
   const agent = AGENT_LABELS[setup.agent]
+  const facts = change === "add" ? getReviewFacts : getRemovalFacts
   return (
     <div role="group" aria-labelledby={headingId} className="space-y-3 rounded-md bg-muted p-3">
       <h4 id={headingId} className="text-sm font-medium">
         Review the change to {agent}
       </h4>
       <dl className="space-y-2 text-xs">
-        {getReviewFacts(setup.configPath).map(({ term, detail }) => (
+        {facts(setup.configPath).map(({ term, detail }) => (
           <div key={term}>
             <dt className="font-medium">{term}</dt>
             <dd className="[overflow-wrap:anywhere] select-text">{detail}</dd>
           </div>
         ))}
       </dl>
-      {setup.agent === "codex" ? (
+      {change === "add" && setup.agent === "codex" ? (
         <p className="text-xs">Codex can ask you to trust the new hooks. Confirm this in Codex.</p>
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={onConfirm}>
-          Add hooks to {agent}
+          {change === "add" ? `Add hooks to ${agent}` : `Remove hooks from ${agent}`}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancel
@@ -106,14 +127,17 @@ function AgentHooks({
   onRemove,
   onCheck,
 }: HookSetupActions & { setup: AgentHookSetup }) {
-  const [reviewing, setReviewing] = useState(false)
+  const [reviewing, setReviewing] = useState<HookChange | null>(null)
   // A change removes or disables the pressed button. The heading stays and keeps keyboard focus.
   const headingRef = useRef<HTMLHeadingElement>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
+  const removeButtonRef = useRef<HTMLButtonElement>(null)
   const agent = AGENT_LABELS[setup.agent]
   const isPending = setup.pending !== undefined
   const canAdd = setup.status === "off" || setup.status === "incomplete"
   const canRemove = setup.status === "on" || setup.status === "incomplete"
+  const toggleReview = (change: HookChange) => setReviewing(reviewing === change ? null : change)
+  const canReview = reviewing === "add" ? canAdd : canRemove
   const addLabel = setup.status === "off" ? "Set up" : "Repair"
 
   return (
@@ -133,8 +157,8 @@ function AgentHooks({
               variant="outline"
               size="sm"
               disabled={isPending}
-              aria-expanded={reviewing}
-              onClick={() => setReviewing(!reviewing)}
+              aria-expanded={reviewing === "add"}
+              onClick={() => toggleReview("add")}
             >
               {setup.pending === "adding" ? "Adding" : addLabel}{" "}
               <span className="sr-only">{agent}</span> hooks
@@ -142,15 +166,13 @@ function AgentHooks({
           ) : null}
           {canRemove ? (
             <Button
+              ref={removeButtonRef}
               type="button"
               variant="outline"
               size="sm"
               disabled={isPending}
-              onClick={() => {
-                setReviewing(false)
-                headingRef.current?.focus()
-                onRemove(setup.agent)
-              }}
+              aria-expanded={reviewing === "remove"}
+              onClick={() => toggleReview("remove")}
             >
               {setup.pending === "removing" ? "Removing" : "Remove"}{" "}
               <span className="sr-only">{agent}</span> hooks
@@ -165,17 +187,20 @@ function AgentHooks({
           action={{ label: "Check again", onClick: () => onCheck(setup.agent) }}
         />
       ) : null}
-      {reviewing && canAdd && !isPending ? (
+      {reviewing && canReview && !isPending ? (
         <HookReview
           setup={setup}
+          change={reviewing}
           onCancel={() => {
-            setReviewing(false)
-            addButtonRef.current?.focus()
+            setReviewing(null)
+            const opener = reviewing === "add" ? addButtonRef : removeButtonRef
+            opener.current?.focus()
           }}
           onConfirm={() => {
-            setReviewing(false)
+            setReviewing(null)
             headingRef.current?.focus()
-            onAdd(setup.agent)
+            if (reviewing === "add") onAdd(setup.agent)
+            else onRemove(setup.agent)
           }}
         />
       ) : null}
