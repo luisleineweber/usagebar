@@ -3,6 +3,13 @@ import { useShallow } from "zustand/react/shallow"
 import { OverviewPage } from "@/pages/overview"
 import { ProviderDetailPage } from "@/pages/provider-detail"
 import { HistoryPage } from "@/pages/history"
+import { AgentMonitorTray } from "@/components/agent-monitor/agent-monitor-tray"
+import { ErrorState } from "@/components/ui/state-message"
+import { UsageStorageError } from "@/components/usage-storage-error"
+import { useTrayInsights } from "@/hooks/app/use-tray-insights"
+import { useNowTicker } from "@/hooks/use-now-ticker"
+import type { AgentMonitorData } from "@/lib/agent-monitor"
+import type { WorkspaceView } from "@/lib/workspace-ipc"
 import type { DisplayPluginState } from "@/hooks/app/use-app-plugin-views"
 import { useAppPreferencesStore } from "@/stores/app-preferences-store"
 import { useAppUiStore } from "@/stores/app-ui-store"
@@ -44,7 +51,16 @@ export type AppContentActionProps = {
 export type AppContentProps = AppContentDerivedProps & AppContentActionProps
   & {
     onOpenProviderSettings?: (providerId: string) => void
+    onOpenWorkspace?: (view: WorkspaceView) => void
+    /** The last attempt to open the workspace window failed. */
+    workspaceError?: string | null
+    onDismissWorkspaceError?: () => void
   }
+
+function TrayAgents({ data, onOpen }: { data: AgentMonitorData; onOpen: () => void }) {
+  const nowMs = useNowTicker({ enabled: data.state === "ready", intervalMs: 10_000 })
+  return <AgentMonitorTray data={data} nowMs={nowMs} onOpen={onOpen} />
+}
 
 export function AppContent({
   displayPlugins,
@@ -55,6 +71,9 @@ export function AppContent({
   onRetryPlugin,
   onResetTimerDisplayModeToggle,
   onOpenProviderSettings,
+  onOpenWorkspace,
+  workspaceError,
+  onDismissWorkspaceError,
 }: AppContentProps) {
   const {
     activeView,
@@ -77,6 +96,8 @@ export function AppContent({
       surfacePins: state.surfacePins,
     }))
   )
+  const { enabled: hasInsights, recommendation, onHorizonChange, accounts, agents } =
+    useTrayInsights(displayPlugins, activeView === "home")
   const [transitionKey, setTransitionKey] = useState(activeView)
   const [isTransitioning, setIsTransitioning] = useState(false)
 
@@ -116,9 +137,30 @@ export function AppContent({
         timeFormatMode={timeFormatMode}
         onResetTimerDisplayModeToggle={onResetTimerDisplayModeToggle}
         surfacePins={surfacePins}
+        recommendation={recommendation.receipt}
+        recommendationError={
+          recommendation.error === null
+            ? undefined
+            : { message: recommendation.error, onRetry: () => void recommendation.reload() }
+        }
+        onRecommendationHorizonChange={onHorizonChange}
+        accountLabels={accounts.labels}
+        accountLabelsError={
+          accounts.error === null
+            ? undefined
+            : { message: accounts.error, onRetry: () => void accounts.reload() }
+        }
+        agentActivity={
+          hasInsights ? (
+            <TrayAgents data={agents.data} onOpen={() => onOpenWorkspace?.("agents")} />
+          ) : undefined
+        }
       />
     ) : activeView === "history" ? (
-      <HistoryPage plugins={displayPlugins} />
+      <HistoryPage
+        plugins={displayPlugins}
+        onOpenAnalytics={onOpenWorkspace ? () => onOpenWorkspace("analytics") : undefined}
+      />
     ) : (
       <ProviderDetailPage
         plugin={resolvedSelectedPlugin}
@@ -133,6 +175,9 @@ export function AppContent({
     )
 
   return (
+    <>
+    {/* Outside the keyed element, because a view change must not drop the message. */}
+    <UsageStorageError className="mb-2" />
     <div
       key={transitionKey}
       className={[
@@ -140,7 +185,20 @@ export function AppContent({
         isTransitioning || isPanelResizing ? "opacity-95 translate-y-[1px]" : "opacity-100 translate-y-0",
       ].join(" ")}
     >
+      {workspaceError ? (
+        <ErrorState
+          title="The workspace window did not open"
+          message={workspaceError}
+          action={
+            onDismissWorkspaceError
+              ? { label: "Dismiss", onClick: onDismissWorkspaceError }
+              : undefined
+          }
+          className="mb-2"
+        />
+      ) : null}
       {content}
     </div>
+    </>
   )
 }

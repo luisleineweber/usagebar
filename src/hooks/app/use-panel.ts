@@ -25,7 +25,7 @@ const PANEL_HEIGHT_TWEEN_STEPS = 5
 export const PANEL_AUTO_HIDE_DELAY_MS = 30_000
 const SIDE_NAV_TOP_PADDING_PX = 12
 const SIDE_NAV_BUTTON_HEIGHT_PX = 44
-const SIDE_NAV_STATIC_BUTTON_COUNT = 2 // Home + Settings
+const SIDE_NAV_STATIC_BUTTON_COUNT = 3 // Home + Workspace + Settings
 
 function getMonitorLogicalHeight(
   monitor: Awaited<ReturnType<typeof currentMonitor>>

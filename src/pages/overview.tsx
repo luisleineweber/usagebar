@@ -6,7 +6,7 @@ import { RecommendationSection } from "@/components/overview/recommendation-sect
 import { ResetSchedule } from "@/components/reset-schedule"
 import { SurfacePinWidget } from "@/components/surface-pin-widget"
 import { SectionHeader } from "@/components/ui/section-header"
-import { EmptyState, LoadingState } from "@/components/ui/state-message"
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/state-message"
 import type { DisplayPluginState } from "@/hooks/app/use-app-plugin-views"
 import { useNowTicker } from "@/hooks/use-now-ticker"
 import { selectAttention, selectCapacity } from "@/lib/overview-presentation"
@@ -21,6 +21,8 @@ import { useAppUiStore } from "@/stores/app-ui-store"
 
 const NO_ACCOUNT_LABELS: AccountLabels = new Map()
 
+type LoadError = { message: string; onRetry: () => void }
+
 interface OverviewPageProps {
   plugins: DisplayPluginState[]
   hasResolvedViews?: boolean
@@ -32,8 +34,11 @@ interface OverviewPageProps {
   surfacePins?: SurfacePin[]
   /** Result of the Rust engine. Without it, the overview shows no recommendation. */
   recommendation?: RecommendationReceipt | null
+  /** The last request failed. An older recommendation can still show below the error. */
+  recommendationError?: LoadError
   onRecommendationHorizonChange?: (horizon: HorizonChoice) => void
   accountLabels?: AccountLabels
+  accountLabelsError?: LoadError
   /** Agent activity block, including its own section and heading. */
   agentActivity?: ReactNode
 }
@@ -48,8 +53,10 @@ export function OverviewPage({
   onResetTimerDisplayModeToggle,
   surfacePins = [],
   recommendation,
+  recommendationError,
   onRecommendationHorizonChange,
   accountLabels = NO_ACCOUNT_LABELS,
+  accountLabelsError,
   agentActivity,
 }: OverviewPageProps) {
   const nowMs = useNowTicker({ enabled: plugins.length > 0, intervalMs: 10_000 })
@@ -95,6 +102,13 @@ export function OverviewPage({
   return (
     <div className="space-y-4 pb-2">
       <AttentionSection attention={attention} resetText={resetText} openProvider={openProvider} />
+      {recommendationError ? (
+        <ErrorState
+          title="The recommendation did not load"
+          message={recommendationError.message}
+          action={{ label: "Try again", onClick: recommendationError.onRetry }}
+        />
+      ) : null}
       {recommendation && !repeatsAttention ? (
         <RecommendationSection
           receipt={recommendation}
@@ -107,6 +121,14 @@ export function OverviewPage({
       ) : null}
       <section aria-labelledby="overview-capacity">
         <SectionHeader id="overview-capacity" title="Capacity" />
+        {accountLabelsError ? (
+          <ErrorState
+            title="Account names did not load"
+            message={accountLabelsError.message}
+            action={{ label: "Try again", onClick: accountLabelsError.onRetry }}
+            className="mt-1"
+          />
+        ) : null}
         <SurfacePinWidget pins={surfacePins} plugins={plugins} displayMode={displayMode} />
         <ul className="-mx-2 mt-1 space-y-1">
           {providers.map(({ plugin, capacity }) => {
