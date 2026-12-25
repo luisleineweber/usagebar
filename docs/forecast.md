@@ -8,6 +8,9 @@ can still constrain usage. Keep each result alongside the original reading,
 unit and freshness. Storage errors propagate. No probe, command, scheduling
 or notification changes are needed to run the engine.
 
+The command `get_recommendation` reads these forecasts with a maximum age of two
+hours. See [recommendations.md](recommendations.md).
+
 Only provider evidence qualifies. The age filter can leave no eligible history.
 A retained or stale latest provider reading explicitly returns stale. Never
 use a retained value as a fresh sample after a failed probe. The caller must

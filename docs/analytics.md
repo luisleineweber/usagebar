@@ -1,6 +1,8 @@
 # Rust analytics queries
 
-Use `usage_storage::analytics::query` on a worker. Supply one validated version 1 history snapshot per provider instance and origin. Map each existing plugin or ccusage entry to a borrowed `Row`. Set `local` from producer provenance. Supply only stable, non-sensitive repository and session IDs when known. Never use an account label or raw path as an ID. The caller selects accounts, resolves the reporting time zone and carries snapshot freshness and coverage alongside the report. No probes or database writes occur.
+The command `get_usage_analytics` runs these queries over the cached snapshots of the enabled providers. [usage-data.md](usage-data.md) describes where the rows come from. The model, project and provider filters apply to the rows before the query. With a model or project filter, `periodTotalTokens` is dropped, because it covers all models and projects. The histories contain no session IDs, so session counts are unknown.
+
+Use `usage_storage::analytics::query` on a worker. For several reports over the same rows, use `ParsedRows`, which reads each row once. Supply one validated version 1 history snapshot per provider instance and origin. Map each existing plugin or ccusage entry to a borrowed `Row`. Set `local` from producer provenance. Supply only stable, non-sensitive repository and session IDs when known. Never use an account label or raw path as an ID. The caller selects accounts, resolves the reporting time zone and carries snapshot freshness and coverage alongside the report. No probes or database writes occur.
 
 ## Reading a report
 

@@ -4,6 +4,13 @@
 a receipt. It is a pure function: no probes, storage, clock or network. The
 result is advisory. Nothing switches accounts or routes requests.
 
+The command `get_recommendation` supplies one candidate per cached snapshot of
+an enabled provider, and one for each account whose latest probe failed. It
+passes only windows that limit every task and rejects readings older than two
+hours. Incident status, models, capabilities and costs have no source yet and
+stay unknown. The mode is balanced, and `previous` is not used. See
+[usage-data.md](usage-data.md).
+
 ## Input
 
 - Pass one `Candidate` per `ProviderInstanceRef`. Never merge accounts. A

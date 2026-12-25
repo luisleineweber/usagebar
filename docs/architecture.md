@@ -249,6 +249,9 @@ A history entry may set `scope`. A `"cost"` entry carries only cost metrics (`co
 | `src-tauri/src/panel_move_tracking.rs` | Win32 subclass: user move loops and display, DPI, work-area changes, handled via a posted message |
 | `src-tauri/src/panel_anchor_monitor.rs` | Picks the tray anchor's monitor, so re-anchoring uses that monitor's work area and scale |
 | `src-tauri/src/tray.rs` | Tray icon + context menu wiring |
+| `src-tauri/src/usage_data/` | Records quota windows and answers the usage commands. See [usage-data.md](usage-data.md) |
+| `src-tauri/src/agent_monitor/` | Agent hooks, consent and session snapshot. See its [README](../src-tauri/src/agent_monitor/README.md) |
+| `src-tauri/src/workspace_window.rs` | Resizable window for analytics, subscriptions and agents |
 | `plugins/` | Provider plugin source (one folder per provider) |
 
 ---

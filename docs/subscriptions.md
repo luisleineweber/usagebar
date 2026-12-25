@@ -2,13 +2,15 @@
 
 Use `usage_storage::analytics::subscriptions` on a worker. It stores plans, prices and subscriptions in the existing `quota-history.sqlite3` and evaluates them against analytics rows and stored quota cycles. It never probes a provider or looks up a price. UsageBar ships no plan prices.
 
+The commands `get_subscriptions`, `save_subscription` and `compare_subscription_plan` use it. See [usage-data.md](usage-data.md). Reports cover the current month in the zone of each subscription. Prices and limits count as stale after 180 days. The host has no exchange rates and no producer that states full coverage, so `inactive` cannot occur yet and confidence stays low.
+
 ## Records
 
 - `Plan` is a user-defined plan of one provider with optional limits. Alternatives are plans without a subscription. Every price and limit carries `Evidence`: source, reference and observation time. Only `manual` and `provider` are accepted, and `provider` needs a reference. Never put credentials, tokens or account labels in it.
 - `record_price` appends to the price history. An entry applies from `effectiveDate` until the next one and carries its own billing cycle. A later observation for the same date corrects or reconfirms it. Older observations stay stored.
 - `Subscription` links one provider instance to a plan. `endDate` is the first day without it. `renewalDate` is any known renewal. To change plans, end the subscription and create another, so past costs keep the old plan. Overlapping subscriptions for one instance are rejected. If a discount applies to one account only, give it its own plan.
 
-Pass user input through `Money::parse`. It takes a plain decimal such as `19.99` and an ISO 4217 code, and rejects excess decimals.
+`Store::save` stores plan, price and subscription of one form in one transaction. It passes the amount through `Money::parse`. It takes a plain decimal such as `19.99` and an ISO 4217 code, and rejects excess decimals.
 
 ## Money
 
