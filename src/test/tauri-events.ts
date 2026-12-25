@@ -1,6 +1,7 @@
 import { act } from "@testing-library/react"
 
-type Handler = (event: { payload: unknown }) => void
+type Payload = { message: string } | { view: string } | null
+type Handler = (event: { payload: Payload }) => void
 
 /** Replaces `listen` from @tauri-apps/api/event in tests. */
 export function createTauriEvents() {
@@ -14,7 +15,7 @@ export function createTauriEvents() {
         set.delete(handler)
       }
     },
-    emit: (name: string, payload: unknown = null) =>
+    emit: (name: string, payload: Payload = null) =>
       act(async () => {
         for (const handler of handlers.get(name) ?? []) handler({ payload })
       }),

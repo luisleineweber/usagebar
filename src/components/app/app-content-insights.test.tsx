@@ -16,6 +16,8 @@ import { agentSessions } from "@/test/agent-sessions"
 import { codex, ranked, receipt } from "@/test/overview-fixtures"
 import { createTauriEvents, type TauriEvents } from "@/test/tauri-events"
 
+type Handlers = Record<string, () => unknown>
+
 const instanceRef = { providerId: "codex", instanceId: "work" }
 
 function props(): AppContentProps {
@@ -43,7 +45,7 @@ function props(): AppContentProps {
 
 describe("tray insights", () => {
   let events: TauriEvents
-  let handlers: Record<string, () => unknown>
+  let handlers: Handlers
 
   beforeEach(() => {
     useAppUiStore.getState().resetState()

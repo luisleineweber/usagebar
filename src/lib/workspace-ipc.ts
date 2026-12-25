@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core"
+import { invoke, type InvokeArgs } from "@tauri-apps/api/core"
 
 import type { AgentKind, AgentMonitorSession } from "@/lib/agent-monitor"
 import type { HorizonChoice } from "@/lib/recommendation-presentation"
@@ -39,10 +39,7 @@ export type AgentHooksPayload = {
 }
 
 /** A command that answers without a payload has failed. It does not mean "no data". */
-async function request<T extends object>(
-  command: string,
-  args?: Record<string, unknown>
-): Promise<T> {
+async function request<T extends object>(command: string, args?: InvokeArgs): Promise<T> {
   const result = await invoke<T | null>(command, args)
   if (typeof result !== "object" || result === null) {
     throw new Error(`UsageBar got no answer from ${command}`)

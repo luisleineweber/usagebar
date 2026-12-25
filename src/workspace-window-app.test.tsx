@@ -20,7 +20,8 @@ import { analyticsData } from "@/test/analytics-reports"
 import { accounts, ready, simulation, windows } from "@/test/subscription-reports"
 import { createTauriEvents, type TauriEvents } from "@/test/tauri-events"
 
-type Handlers = Record<string, (args: Record<string, unknown>) => unknown>
+type CommandArgs = { agent?: string }
+type Handlers = Record<string, (args: CommandArgs) => unknown>
 
 const { state: _state, ...subscriptions } = ready
 const hooksOff = { agent: "claudeCode", status: "off", configPath: "C:\\demo\\settings.json" }
@@ -38,7 +39,7 @@ describe("WorkspaceWindowApp", () => {
       get_agent_sessions: () => ({ state: "ready", sessions: [agentSessions.working] }),
       get_agent_hooks: ({ agent }) => ({ ...hooksOff, agent }),
     }
-    tauri.invoke.mockImplementation(async (command: string, args: Record<string, unknown>) => {
+    tauri.invoke.mockImplementation(async (command: string, args: CommandArgs) => {
       const handler = handlers[command]
       if (!handler) throw `Command ${command} not found`
       return handler(args)

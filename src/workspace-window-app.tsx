@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from "react"
+import { lazy, useEffect, useState, type ComponentType } from "react"
 
 import { LazyView } from "@/components/lazy-view"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -20,7 +20,7 @@ const VIEWS = {
     Page: lazy(() => import("@/pages/workspace/subscriptions")),
   },
   agents: { label: "Agents", Page: lazy(() => import("@/pages/workspace/agents")) },
-} satisfies Record<WorkspaceView, object>
+} satisfies Record<WorkspaceView, { label: string; Page: ComponentType<{ active: boolean }> }>
 
 function initialView(): WorkspaceView {
   const view = new URLSearchParams(window.location.search).get("view")
@@ -33,7 +33,7 @@ export function WorkspaceWindowApp() {
   const [visited, setVisited] = useState<ReadonlySet<WorkspaceView>>(() => new Set([view]))
   useWindowTheme()
 
-  const show = (next: unknown) => {
+  const show = (next: string) => {
     if (!isWorkspaceView(next)) {
       console.error("Unknown workspace view:", next)
       return

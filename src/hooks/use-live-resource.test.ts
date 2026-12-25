@@ -16,7 +16,7 @@ const EVENTS = [EVENT]
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  let reject!: (error: unknown) => void
+  let reject!: (error: Error | string) => void
   const promise = new Promise<T>((onResolve, onReject) => {
     resolve = onResolve
     reject = onReject

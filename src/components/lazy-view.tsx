@@ -10,7 +10,7 @@ export class LazyView extends Component<
 > {
   state = { message: null }
 
-  static getDerivedStateFromError(error: unknown) {
+  static getDerivedStateFromError(error: Error) {
     return { message: getErrorMessage(error, "Unknown error") }
   }
 
