@@ -29,6 +29,7 @@ pub fn quota_cycles(
 ) -> Result<Vec<Cycle>, Error> {
     let mut cycles = BTreeMap::<i64, Cycle>::new();
     let mut invalid = false;
+    let mut last_reset: Option<(String, i64)> = None;
     store.history(instance, window, range.clone(), None, |sample| {
         if sample.source != Source::Provider
             || sample.freshness != Freshness::Fresh
@@ -48,11 +49,18 @@ pub fn quota_cycles(
         else {
             return;
         };
-        let Ok(at) = reset.parse::<Timestamp>() else {
-            invalid = true;
-            return;
+        // Every reading of a cycle repeats its reset, so parse it once.
+        let reset_ms = match &last_reset {
+            Some((text, ms)) if text == reset => *ms,
+            _ => {
+                let Ok(at) = reset.parse::<Timestamp>() else {
+                    invalid = true;
+                    return;
+                };
+                last_reset = Some((reset.clone(), at.as_millisecond()));
+                at.as_millisecond()
+            }
         };
-        let reset_ms = at.as_millisecond();
         if *limit <= 0.
             || *used < 0.
             || reset_ms <= sample.observed_at_ms

@@ -102,6 +102,32 @@ pub struct Observation {
 
 pub struct Store(Connection);
 
+/// Neighbouring readings are mostly equal, so a column is decoded only when its text changes.
+struct Decoded<T>(Option<(String, T)>);
+
+impl<T> Default for Decoded<T> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<T: Clone + serde::de::DeserializeOwned> Decoded<T> {
+    fn read(&mut self, row: &rusqlite::Row, column: usize) -> Result<T, Error> {
+        let text = row
+            .get_ref(column)?
+            .as_str()
+            .map_err(rusqlite::Error::from)?;
+        if let Some((last, value)) = &self.0
+            && last == text
+        {
+            return Ok(value.clone());
+        }
+        let value: T = serde_json::from_str(text)?;
+        self.0 = Some((text.to_owned(), value.clone()));
+        Ok(value)
+    }
+}
+
 fn scope(instance: &ProviderInstanceRef) -> Result<(&str, &str), Error> {
     let provider = instance.provider_id.trim();
     if provider.is_empty() {
@@ -230,16 +256,18 @@ impl Store {
             bucket_ms
         ];
         let mut rows = stmt.query(&args[..stmt.parameter_count()])?;
+        let (mut source, mut freshness) = (Decoded::default(), Decoded::default());
+        let mut reading = Decoded::default();
         while let Some(row) = rows.next()? {
             visit(Observation {
                 observed_at_ms: row.get(0)?,
-                source: serde_json::from_str(&row.get::<_, String>(1)?)?,
-                freshness: serde_json::from_str(&row.get::<_, String>(2)?)?,
+                source: source.read(row, 1)?,
+                freshness: freshness.read(row, 2)?,
                 windows: vec![Window {
                     window_id: window_id.to_owned(),
                     resets_at: row.get(3)?,
                     period_duration_ms: row.get(4)?,
-                    reading: serde_json::from_str(&row.get::<_, String>(5)?)?,
+                    reading: reading.read(row, 5)?,
                 }],
             });
         }
@@ -248,11 +276,22 @@ impl Store {
 
     /// Every scope and window with stored readings. Seeks from key to key, so the
     /// cost depends on the number of windows and not on the length of the history.
+    /// A single row value comparison would read every row of the current window.
     pub fn windows(&self) -> Result<Vec<(ProviderInstanceRef, String)>, Error> {
         let mut stmt = self.0.prepare(
-            "SELECT provider, instance, window_id FROM quota
-             WHERE (provider, instance, window_id) > (?, ?, ?)
-             ORDER BY provider, instance, window_id LIMIT 1",
+            "SELECT provider, instance, window_id FROM (
+                 SELECT * FROM (SELECT 0 AS step, provider, instance, window_id FROM quota
+                     WHERE provider=?1 AND instance=?2 AND window_id>?3
+                     ORDER BY window_id LIMIT 1)
+                 UNION ALL
+                 SELECT * FROM (SELECT 1, provider, instance, window_id FROM quota
+                     WHERE provider=?1 AND instance>?2
+                     ORDER BY instance, window_id LIMIT 1)
+                 UNION ALL
+                 SELECT * FROM (SELECT 2, provider, instance, window_id FROM quota
+                     WHERE provider>?1
+                     ORDER BY provider, instance, window_id LIMIT 1)
+             ) ORDER BY step LIMIT 1",
         )?;
         let mut found = Vec::new();
         let mut last = (String::new(), String::new(), String::new());

@@ -217,3 +217,29 @@ fn version_1_database_gains_subscriptions_and_keeps_quota_rows() {
         2
     );
 }
+
+#[test]
+fn windows_lists_each_scope_once_in_order() {
+    let dir = directory();
+    let mut store = Store::open(&dir).unwrap();
+    assert_eq!(store.windows().unwrap(), []);
+    let mut expected = Vec::new();
+    for provider in ["alpha", "beta"] {
+        for instance in [None, Some("one"), Some("two")] {
+            let id = ProviderInstanceRef {
+                provider_id: provider.into(),
+                instance_id: instance.map(Into::into),
+            };
+            for window in ["session", "weekly"] {
+                for at in [1, 2, 3] {
+                    let mut observation = sample(at);
+                    observation.windows.truncate(1);
+                    observation.windows[0].window_id = window.into();
+                    store.record(&id, &observation).unwrap();
+                }
+                expected.push((id.clone(), window.to_owned()));
+            }
+        }
+    }
+    assert_eq!(store.windows().unwrap(), expected);
+}
