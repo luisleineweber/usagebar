@@ -173,9 +173,9 @@ body,
   padding: 0;
 }
 
-html[data-window="settings"],
-html[data-window="settings"] body,
-html[data-window="settings"] #root {
+html:is([data-window="settings"], [data-window="workspace"]),
+html:is([data-window="settings"], [data-window="workspace"]) body,
+html:is([data-window="settings"], [data-window="workspace"]) #root {
   min-height: 100%;
   overflow: auto;
   background: var(--background);
