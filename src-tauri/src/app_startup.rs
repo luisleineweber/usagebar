@@ -41,6 +41,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
     crate::local_http_api::start_server();
     crate::panel_placement_store::init(&app_data_dir);
 
+    app.manage(crate::usage_data::UsageData::new(app_data_dir.clone()));
     app.manage(Mutex::new(crate::AppState {
         plugins,
         app_data_dir,
@@ -52,6 +53,9 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
 
     crate::panel_floating::init(app.handle());
     crate::tray::create(app.handle())?;
+    if let Err(error) = crate::agent_monitor_commands::start(app.handle()) {
+        log::error!("agent session changes are not watched: {error}");
+    }
     #[cfg(target_os = "windows")]
     crate::taskbar_theme::watch(app.handle().clone());
 

@@ -1,7 +1,7 @@
 //! Advisory ranking of provider instances. See docs/recommendations.md.
 use crate::forecast::{self, Confidence, Forecast, Report};
 use crate::usage_storage::{Format, Freshness, ProviderInstanceRef, Reading};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::cmp::{Ordering, Reverse};
 
 #[cfg(test)]
@@ -17,7 +17,7 @@ pub enum Mode {
     Conserve,
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",

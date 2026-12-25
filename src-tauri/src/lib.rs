@@ -1,6 +1,8 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 
 pub mod agent_monitor;
+#[cfg(not(test))]
+mod agent_monitor_commands;
 mod analytics;
 #[cfg(target_os = "macos")]
 mod app_nap;
@@ -16,6 +18,7 @@ mod credential_commands;
 mod credential_support;
 mod dev_data_migration;
 mod file_lock;
+pub mod forecast;
 #[cfg(not(test))]
 mod global_shortcut;
 #[cfg(not(test))]
@@ -40,6 +43,7 @@ mod provider_account_store;
 #[cfg(target_os = "windows")]
 mod provider_secret_store;
 mod provider_secrets;
+pub mod recommendation;
 #[cfg(not(test))]
 mod settings_window;
 #[cfg(not(test))]
@@ -48,11 +52,12 @@ mod setup_commands;
 mod taskbar_theme;
 #[cfg(not(test))]
 mod tray;
-pub mod forecast;
-pub mod recommendation;
+mod usage_data;
 pub mod usage_storage;
 #[cfg(target_os = "macos")]
 mod webkit_config;
+#[cfg(not(test))]
+mod workspace_window;
 
 use std::path::PathBuf;
 #[cfg(not(test))]
@@ -262,6 +267,17 @@ fn get_log_path(app_handle: tauri::AppHandle) -> Result<String, String> {
 }
 
 #[cfg(not(test))]
+fn app_context() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
+}
+
+/// Identifier of this build. Development builds have their own one, and so their own data.
+#[cfg(not(test))]
+pub fn app_identifier() -> String {
+    app_context().config().identifier.clone()
+}
+
+#[cfg(not(test))]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let runtime = tokio::runtime::Runtime::new().expect("Failed to create Tokio runtime");
@@ -322,11 +338,20 @@ pub fn run() {
             link_current_claude_code_login,
             delete_provider_account_profile,
             update_global_shortcut,
+            usage_data::commands::get_usage_analytics,
+            usage_data::commands::get_subscriptions,
+            usage_data::commands::save_subscription,
+            usage_data::commands::compare_subscription_plan,
+            usage_data::commands::get_recommendation,
+            agent_monitor_commands::get_agent_sessions,
+            agent_monitor_commands::get_agent_hooks,
+            agent_monitor_commands::set_agent_hooks,
+            workspace_window::open_workspace_window,
             #[cfg(target_os = "windows")]
             taskbar_theme::get_taskbar_theme,
         ])
         .setup(app_startup::setup)
-        .build(tauri::generate_context!())
+        .build(app_context())
         .expect("error while building tauri application")
         .run(|_, _| {});
 }

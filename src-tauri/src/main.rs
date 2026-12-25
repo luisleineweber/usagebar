@@ -66,7 +66,7 @@ fn main() {
             && let Some(name) = name.as_deref().and_then(std::ffi::OsStr::to_str)
             && let Some(root) = dirs::data_dir()
         {
-            let dir = root.join(usagebar_lib::cli::APP_IDENTIFIER);
+            let dir = root.join(usagebar_lib::app_identifier());
             if let Err(error) =
                 usagebar_lib::agent_monitor::hooks::dispatch(&dir, name, std::io::stdin().lock())
             {

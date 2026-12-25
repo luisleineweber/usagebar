@@ -326,19 +326,46 @@ fn read_plugin_settings(app_data_dir: &Path) -> (Vec<String>, HashSet<String>, b
     }
 }
 
+/// Which providers the user has turned on. Unreadable settings are an error.
+pub(crate) struct EnabledProviders {
+    order: Vec<String>,
+    disabled: HashSet<String>,
+    has_settings: bool,
+}
+
+impl EnabledProviders {
+    pub(crate) fn read(app_data_dir: &Path) -> Result<Self, SnapshotReadError> {
+        let (order, disabled, has_settings) = read_plugin_settings_strict(app_data_dir)?;
+        Ok(Self {
+            order,
+            disabled,
+            has_settings,
+        })
+    }
+
+    pub(crate) fn contains(&self, provider_id: &str) -> bool {
+        if self.has_settings {
+            !self.disabled.contains(provider_id)
+        } else {
+            DEFAULT_ENABLED_PLUGINS.contains(&provider_id)
+        }
+    }
+}
+
 pub(crate) fn read_enabled_snapshots(
     app_data_dir: &Path,
 ) -> Result<Vec<CachedPluginSnapshot>, SnapshotReadError> {
     let snapshots = read_cache(app_data_dir)?;
-    let (settings_order, disabled, has_settings) = read_plugin_settings_strict(app_data_dir)?;
-    let default_enabled: HashSet<&str> = DEFAULT_ENABLED_PLUGINS.iter().copied().collect();
+    let enabled = EnabledProviders::read(app_data_dir)?;
     let mut remaining: Vec<_> = snapshots.keys().cloned().collect();
     remaining.sort();
 
     let mut ordered = Vec::new();
     let mut seen = HashSet::new();
-    let provider_order = settings_order
-        .into_iter()
+    let provider_order = enabled
+        .order
+        .iter()
+        .cloned()
         .chain(remaining.iter().filter_map(|key| {
             snapshots
                 .get(key)
@@ -346,12 +373,7 @@ pub(crate) fn read_enabled_snapshots(
         }))
         .collect::<Vec<_>>();
     for provider_id in provider_order {
-        let enabled = if has_settings {
-            !disabled.contains(&provider_id)
-        } else {
-            default_enabled.contains(provider_id.as_str())
-        };
-        if !enabled || !seen.insert(provider_id.clone()) {
+        if !enabled.contains(&provider_id) || !seen.insert(provider_id.clone()) {
             continue;
         }
         for key in &remaining {
