@@ -59,6 +59,25 @@ fn acquire_release_single_instance() -> Option<ReleaseSingleInstanceGuard> {
 }
 
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("--agent-hook")) {
+        let name = args.next();
+        if args.next().is_none()
+            && let Some(name) = name.as_deref().and_then(std::ffi::OsStr::to_str)
+            && let Some(root) = dirs::data_dir()
+        {
+            let dir = root.join(usagebar_lib::app_identifier());
+            if let Err(error) =
+                usagebar_lib::agent_monitor::hooks::dispatch(&dir, name, std::io::stdin().lock())
+            {
+                eprintln!("Agent hook failed ({:?})", error.kind());
+            }
+        }
+        use std::io::Write;
+        let _ = writeln!(std::io::stdout(), "{{}}");
+        return;
+    }
+
     #[cfg(all(target_os = "windows", not(debug_assertions)))]
     let _single_instance_guard = match acquire_release_single_instance() {
         Some(guard) => guard,

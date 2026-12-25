@@ -89,6 +89,22 @@ describe("SideNav", () => {
     expect(onViewChange).toHaveBeenCalledWith("home")
   })
 
+  it("opens the workspace window without a view change", async () => {
+    const onViewChange = vi.fn()
+    const onOpenWorkspace = vi.fn()
+    render(
+      <SideNav
+        activeView="home"
+        onViewChange={onViewChange}
+        onOpenWorkspace={onOpenWorkspace}
+        plugins={[]}
+      />
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Open workspace" }))
+    expect(onOpenWorkspace).toHaveBeenCalledOnce()
+    expect(onViewChange).not.toHaveBeenCalled()
+  })
+
   it("gives every rail row one fixed height independent of the icon size", () => {
     render(
       <SideNav

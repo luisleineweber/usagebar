@@ -26,6 +26,11 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-control-border: var(--control-border);
+  --color-meter-track: var(--meter-track);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -61,13 +66,21 @@
   --secondary: oklch(0.967 0.003 264.542);
   --secondary-foreground: oklch(0.21 0.034 264.665);
   --muted: oklch(0.967 0.003 264.542);
-  --muted-foreground: oklch(0.551 0.027 264.364);
+  --muted-foreground: oklch(0.5 0.027 264.364);
   --accent: oklch(0.967 0.003 264.542);
   --accent-foreground: oklch(0.21 0.034 264.665);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Status tones are used as text and icon color, so each one keeps AA contrast on every
+     surface and on its own 10% tint. src/components/ui/tokens.test.ts checks this. */
+  --destructive: oklch(0.51 0.21 27.325);
+  --success: oklch(0.48 0.12 150);
+  --warning: oklch(0.49 0.11 65);
+  --info: oklch(0.49 0.13 250);
   --border: oklch(0.928 0.006 264.531);
   --input: oklch(0.928 0.006 264.531);
-  --ring: oklch(0.707 0.022 261.325);
+  --ring: oklch(0.55 0.03 261.325);
+  /* Outline of controls that have no other visible shape, such as an empty checkbox. */
+  --control-border: oklch(0.6 0.02 264.531);
+  --meter-track: oklch(0.89 0.008 264.531);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -80,8 +93,8 @@
   --sidebar-accent: oklch(0.967 0.003 264.542);
   --sidebar-accent-foreground: oklch(0.21 0.034 264.665);
   --sidebar-border: oklch(0.928 0.006 264.531);
-  --sidebar-ring: oklch(0.707 0.022 261.325);
-  --page-accent: #86c5ff;
+  --sidebar-ring: oklch(0.55 0.03 261.325);
+  --page-accent: #4189c6;
 
   /* Tailwind green/yellow/red-500 (light: stock defaults) */
   --green-500: oklch(0.723 0.219 142.37);
@@ -101,13 +114,18 @@
   --secondary: #252527;
   --secondary-foreground: #ededed;
   --muted: #2a2a2c;
-  --muted-foreground: #888888;
+  --muted-foreground: #a0a0a0;
   --accent: #252527;
   --accent-foreground: #ededed;
-  --destructive: #ef4444;
+  --destructive: #f98080;
+  --success: oklch(0.8 0.15 150);
+  --warning: oklch(0.83 0.13 80);
+  --info: #86c5ff;
   --border: rgba(255, 255, 255, 0.08);
   --input: rgba(255, 255, 255, 0.08);
-  --ring: #555555;
+  --ring: #909090;
+  --control-border: #7d7d80;
+  --meter-track: #3a3a3c;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -120,7 +138,7 @@
   --sidebar-accent: #2a2a2c;
   --sidebar-accent-foreground: #ededed;
   --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #555555;
+  --sidebar-ring: #909090;
 
   /* Accent highlight */
   --page-accent: #86c5ff;
@@ -155,12 +173,21 @@ body,
   padding: 0;
 }
 
-html[data-window="settings"],
-html[data-window="settings"] body,
-html[data-window="settings"] #root {
+html:is([data-window="settings"], [data-window="workspace"]),
+html:is([data-window="settings"], [data-window="workspace"]) body,
+html:is([data-window="settings"], [data-window="workspace"]) #root {
   min-height: 100%;
-  overflow: auto;
   background: var(--background);
+}
+
+/* These windows scroll as one page. A second scroll container would add a second scrollbar. */
+html:is([data-window="settings"], [data-window="workspace"]) {
+  overflow: auto;
+}
+html:is([data-window="settings"], [data-window="workspace"]) body,
+html:is([data-window="settings"], [data-window="workspace"]) #root {
+  height: auto;
+  overflow: visible;
 }
 
 /* Hide scrollbar track globally */
@@ -250,4 +277,16 @@ html[data-window="settings"] #root {
 *:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* Reduced motion keeps every state change but removes its animation. Spinners and skeletons
+   stop, so each one must also carry a text label. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

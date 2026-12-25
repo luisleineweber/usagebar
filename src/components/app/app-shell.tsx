@@ -18,7 +18,9 @@ import { useAppVersion } from "@/hooks/app/use-app-version"
 import { panelPreferredMinHeightForView, usePanel } from "@/hooks/app/use-panel"
 import { usePanelPlacement } from "@/hooks/app/use-panel-placement"
 import { useAppUpdate } from "@/hooks/use-app-update"
+import { getErrorMessage } from "@/lib/error-utils"
 import { openSettingsWindow } from "@/lib/settings-window"
+import { openWorkspaceWindow, type WorkspaceView } from "@/lib/workspace-ipc"
 import { useAppUiStore } from "@/stores/app-ui-store"
 import type { ActiveView } from "@/components/side-nav"
 import { UsageEventNotice } from "@/components/usage-event-notice"
@@ -173,6 +175,14 @@ export function AppShell({
     [containerRef]
   )
 
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null)
+  const openWorkspace = useCallback((view: WorkspaceView) => {
+    setWorkspaceError(null)
+    openWorkspaceWindow(view).catch((error) => {
+      setWorkspaceError(getErrorMessage(error, "Unknown error"))
+    })
+  }, [])
+
   const closePanel = useCallback(() => {
     void invoke("hide_panel").catch((error) => {
       console.error("Failed to hide panel:", error)
@@ -223,6 +233,7 @@ export function AppShell({
             onOpenSettings={() => {
               void openSettingsWindow({ tab: "general" }).catch(console.error)
             }}
+            onOpenWorkspace={() => openWorkspace("analytics")}
             onReorder={onNavReorder}
             arrangeMode={arrangeMode}
             onArrangeModeChange={setArrangeMode}
@@ -249,6 +260,9 @@ export function AppShell({
                     resolvedSelectedPlugin={resolvedSelectedPlugin}
                     hasResolvedViews={hasResolvedViews}
                     isPanelResizing={isPanelResizing}
+                    onOpenWorkspace={openWorkspace}
+                    workspaceError={workspaceError}
+                    onDismissWorkspaceError={() => setWorkspaceError(null)}
                     onOpenProviderSettings={(providerId) => {
                       void openSettingsWindow({ tab: "providers", providerId }).catch(console.error)
                     }}

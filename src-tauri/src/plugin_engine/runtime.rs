@@ -460,6 +460,8 @@ pub(crate) fn history_total_tokens<'a>(
     Some(sum + groups.values().sum::<f64>())
 }
 
+/// Many sources, ccusage among them, do not report reasoning tokens separately. The other four
+/// counts stay required. `entryTotalTokens` in src/lib/usage-history.ts follows the same rule.
 fn entry_total_tokens(entry: &UsageHistoryEntry) -> Option<f64> {
     entry.total_tokens.or_else(|| {
         Some(
@@ -467,7 +469,7 @@ fn entry_total_tokens(entry: &UsageHistoryEntry) -> Option<f64> {
                 + entry.output_tokens?
                 + entry.cache_read_tokens?
                 + entry.cache_creation_tokens?
-                + entry.reasoning_tokens?,
+                + entry.reasoning_tokens.unwrap_or_default(),
         )
     })
 }
@@ -2531,6 +2533,29 @@ mod tests {
             total_tokens: None,
             period_total_tokens: None,
         }
+    }
+
+    #[test]
+    fn a_missing_total_is_the_sum_of_the_reported_counts() {
+        let counts = UsageHistoryEntry {
+            input_tokens: Some(1.0),
+            output_tokens: Some(20.0),
+            cache_read_tokens: Some(300.0),
+            cache_creation_tokens: Some(0.0),
+            ..scoped_entry(None)
+        };
+        let total = |entry: &UsageHistoryEntry| history_total_tokens([("claude", entry)], true);
+        assert_eq!(total(&counts), Some(321.0));
+        let reasoning = UsageHistoryEntry {
+            reasoning_tokens: Some(4000.0),
+            ..counts.clone()
+        };
+        assert_eq!(total(&reasoning), Some(4321.0));
+        let incomplete = UsageHistoryEntry {
+            cache_creation_tokens: None,
+            ..counts
+        };
+        assert_eq!(total(&incomplete), None);
     }
 
     #[test]

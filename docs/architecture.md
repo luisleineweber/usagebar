@@ -17,7 +17,8 @@
 │   ├── AppContent (route switcher: overview ↔ detail)        │
 │   ├── OverviewPage / ProviderDetailPage                     │
 │   ├── ProviderCard / MetricLineRenderer                     │
-│   └── Settings Window (separate Tauri window)              │
+│   ├── Settings Window (separate Tauri window)              │
+│   └── Workspace Window (analytics, subscriptions, agents)  │
 │                                                             │
 │   Zustand stores (3)                                        │
 │   ├── useAppPluginStore  — plugin meta + settings + configs │
@@ -104,6 +105,18 @@ User changes a display preference in Settings window
   → useTrayIcon computes the new icon image
   → invoke("set_tray_icon") sends the icon to Rust
 ```
+
+### 4. Workspace data
+
+```
+open_workspace_window(view)     // side rail, History page or agent block
+  → index.html?window=workspace&view=…  → src/workspace-window-app.tsx
+  → each view is a lazy chunk and stays mounted after the first visit
+  → useLiveResource calls a command from src/lib/workspace-ipc.ts
+  → "usage-data:changed" / "agent-sessions:changed" → one joined refresh
+```
+
+`useLiveResource` ignores outdated answers, keeps the last good data next to an error, and loads nothing in a hidden window or an inactive view. `src/main.tsx` loads the settings and workspace windows lazily, so their code is not in the tray entry. The contract is in [integration-contract.md](roadmap/integration-contract.md).
 
 ---
 
@@ -223,6 +236,10 @@ A history entry may set `scope`. A `"cost"` entry carries only cost metrics (`co
 |---|---|
 | `src/App.tsx` | Root orchestrator; wires all hooks, stores, and event listeners |
 | `src/components/app/app-shell.tsx` | Panel chrome, context menu, tray panel layout |
+| `src/workspace-window-app.tsx` | Workspace window with the analytics, subscriptions and agents views |
+| `src/lib/workspace-ipc.ts` | Typed commands and events of the workspace and the overview |
+| `src/hooks/use-live-resource.ts` | Loading, refresh and error states for one command |
+| `src/pages/overview.tsx` | Tray overview composition. See [overview.md](overview.md) |
 | `src/components/app/app-content.tsx` | View switcher (overview ↔ provider detail), enter transition |
 | `src/components/provider-card.tsx` | Provider card: header, error states, metric lines |
 | `src/components/metric-line-renderer.tsx` | `MetricLineRenderer` + `PaceIndicator` — extracted from provider-card |
@@ -248,6 +265,9 @@ A history entry may set `scope`. A `"cost"` entry carries only cost metrics (`co
 | `src-tauri/src/panel_move_tracking.rs` | Win32 subclass: user move loops and display, DPI, work-area changes, handled via a posted message |
 | `src-tauri/src/panel_anchor_monitor.rs` | Picks the tray anchor's monitor, so re-anchoring uses that monitor's work area and scale |
 | `src-tauri/src/tray.rs` | Tray icon + context menu wiring |
+| `src-tauri/src/usage_data/` | Records quota windows and answers the usage commands. See [usage-data.md](usage-data.md) |
+| `src-tauri/src/agent_monitor/` | Agent hooks, consent and session snapshot. See its [README](../src-tauri/src/agent_monitor/README.md) |
+| `src-tauri/src/workspace_window.rs` | Resizable window for analytics, subscriptions and agents |
 | `plugins/` | Provider plugin source (one folder per provider) |
 
 ---

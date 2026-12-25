@@ -6,7 +6,7 @@
  */
 
 import { Fragment, useMemo } from "react"
-import { AlertCircle, ExternalLink, Hourglass, RefreshCw } from "lucide-react"
+import { AlertCircle, ExternalLink, RefreshCw } from "lucide-react"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,13 +16,10 @@ import { SkeletonLines } from "@/components/skeleton-lines"
 import { PluginError } from "@/components/plugin-error"
 import { MetricLineRenderer } from "@/components/metric-line-renderer"
 import { ProviderIcon } from "@/components/provider-icon"
+import { ProviderRefreshButton } from "@/components/provider-refresh-button"
 import { useNowTicker } from "@/hooks/use-now-ticker"
-import {
-  REFRESH_COOLDOWN_MS,
-  type DisplayMode,
-  type ResetTimerDisplayMode,
-  type TimeFormatMode,
-} from "@/lib/settings"
+import { formatRelativeTime } from "@/lib/relative-time"
+import type { DisplayMode, ResetTimerDisplayMode, TimeFormatMode } from "@/lib/settings"
 import type {
   ManifestLine,
   MetricLine,
@@ -70,21 +67,6 @@ interface ProviderCardProps {
 }
 
 // ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function formatRelativeTime(diffMs: number): string {
-  const seconds = Math.floor(Math.max(0, diffMs) / 1000)
-  if (seconds < 60) return "just now"
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m ago`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h ago`
-  const days = Math.floor(hours / 24)
-  return `${days}d ago`
-}
-
-// ---------------------------------------------------------------------------
 // ProviderCard
 // ---------------------------------------------------------------------------
 
@@ -117,12 +99,6 @@ export function ProviderCard({
   const hasRetainedContent = lines.length > 0
   const isStale = stale || Boolean(error && hasRetainedContent)
   const isRefreshingWithData = loading && hasRetainedContent
-  const cooldownRemainingMs = useMemo(() => {
-    if (!lastManualRefreshAt) return 0
-    const remaining = REFRESH_COOLDOWN_MS - (Date.now() - lastManualRefreshAt)
-    return remaining > 0 ? remaining : 0
-  }, [lastManualRefreshAt])
-
   // Filter lines to overview-scoped subset when rendering in the overview panel.
   const overviewLabels = new Set(
     skeletonLines.filter((line) => line.scope === "overview").map((line) => line.label)
@@ -138,14 +114,7 @@ export function ProviderCard({
     (line) => line.type === "progress" && Boolean(line.resetsAt)
   )
 
-  const tickerIntervalMs = cooldownRemainingMs > 0 ? 1000 : 30_000
-  const now = useNowTicker({
-    enabled: cooldownRemainingMs > 0 || hasResetCountdown,
-    intervalMs: tickerIntervalMs,
-    stopAfterMs: cooldownRemainingMs > 0 && !hasResetCountdown ? cooldownRemainingMs : null,
-  })
-
-  const inCooldown = lastManualRefreshAt ? now - lastManualRefreshAt < REFRESH_COOLDOWN_MS : false
+  const now = useNowTicker({ enabled: hasResetCountdown, intervalMs: 30_000 })
 
   const visibleLinks = useMemo(
     () =>
@@ -159,16 +128,6 @@ export function ProviderCard({
         ),
     [links]
   )
-
-  const formatRemainingTime = () => {
-    if (!lastManualRefreshAt) return ""
-    const remainingMs = REFRESH_COOLDOWN_MS - (now - lastManualRefreshAt)
-    if (remainingMs <= 0) return ""
-    const totalSeconds = Math.ceil(remainingMs / 1000)
-    const minutes = Math.floor(totalSeconds / 60)
-    const seconds = totalSeconds % 60
-    return minutes > 0 ? `Available in ${minutes}m ${seconds}s` : `Available in ${seconds}s`
-  }
 
   return (
     <div>
@@ -191,76 +150,17 @@ export function ProviderCard({
             <h2 className="truncate text-lg font-semibold" style={{ transform: "translateZ(0)" }}>
               {name}
             </h2>
-            {onRetry &&
-              (loading ? (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="ml-1 pointer-events-none opacity-50"
-                  style={{
-                    transform: "translateZ(0)",
-                    backfaceVisibility: "hidden",
-                  }}
-                  tabIndex={-1}
-                >
-                  <RefreshCw className="h-3 w-3 animate-spin" />
-                </Button>
-              ) : inCooldown ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    className="ml-1"
-                    render={(props) => (
-                      <span {...props} className={props.className}>
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          className="pointer-events-none opacity-50"
-                          style={{
-                            transform: "translateZ(0)",
-                            backfaceVisibility: "hidden",
-                          }}
-                          tabIndex={-1}
-                        >
-                          <Hourglass className="h-3 w-3" />
-                        </Button>
-                      </span>
-                    )}
-                  />
-                  <TooltipContent side="top">{formatRemainingTime()}</TooltipContent>
-                </Tooltip>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger
-                    className="ml-1"
-                    render={(props) => (
-                      <Button
-                        {...props}
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`Retry ${name}`}
-                        onClick={(e) => {
-                          e.currentTarget.blur()
-                          onRetry()
-                        }}
-                        className={
-                          error ? undefined : "opacity-0 hover:opacity-100 focus-visible:opacity-100"
-                        }
-                        style={{
-                          transform: "translateZ(0)",
-                          backfaceVisibility: "hidden",
-                        }}
-                      >
-                        <RefreshCw className="h-3 w-3" />
-                      </Button>
-                    )}
-                  />
-                  {lastUpdatedAt != null && (
-                    <TooltipContent side="top">
-                      Updated {formatRelativeTime(Date.now() - lastUpdatedAt)}
-                    </TooltipContent>
-                  )}
-                </Tooltip>
-              ))}
+            {onRetry ? (
+              <ProviderRefreshButton
+                name={name}
+                loading={loading}
+                hasError={Boolean(error)}
+                lastManualRefreshAt={lastManualRefreshAt}
+                lastUpdatedAt={lastUpdatedAt}
+                onRefresh={onRetry}
+                className="ml-1"
+              />
+            ) : null}
           </div>
           <div className="flex max-w-[55%] shrink-0 items-center gap-1.5">
             {hasProviderStatusIssue(status) ? (

@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
@@ -12,6 +12,7 @@ use crate::plugin_engine;
 use crate::plugin_engine::runtime::ProviderInstanceRef;
 use crate::probe_instance_lock;
 use crate::probe_instance_refs::resolve_instance_refs;
+use crate::usage_data::{UsageData, commands::store_probe};
 
 const MAX_CONCURRENT_PROBES: usize = 4;
 const PROBE_WORKER_TIMEOUT: Duration = Duration::from_secs(35);
@@ -250,6 +251,9 @@ pub(crate) async fn start_probe_batch(
                 matches!(line, plugin_engine::runtime::MetricLine::Badge { label, .. } if label == "Error")
             });
             output.instance_ref = Some(instance_ref.clone());
+            handle
+                .state::<UsageData>()
+                .note_probe(&instance_ref, !has_error);
             if has_error {
                 log::warn!("probe {} completed with error", plugin_id);
             } else {
@@ -282,6 +286,10 @@ pub(crate) async fn start_probe_batch(
                         batch_id: completed_batch_id,
                     },
                 );
+            }
+            // After the result events, so that the database never delays the panel.
+            if !has_error {
+                store_probe(handle, output).await;
             }
         });
     }

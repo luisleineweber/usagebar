@@ -5,7 +5,12 @@ import type { PluginSettings } from "@/lib/settings"
 import type { PluginState } from "@/hooks/app/types"
 import type { ProviderStatus } from "@/lib/provider-status"
 
-export type DisplayPluginState = { meta: PluginMeta; status?: ProviderStatus } & PluginState
+export type DisplayPluginState = {
+  meta: PluginMeta
+  status?: ProviderStatus
+  /** Hidden from the navigation, so its detail view cannot be opened. */
+  hiddenFromNav?: true
+} & PluginState
 
 type UseAppPluginViewsArgs = {
   activeView: ActiveView
@@ -32,6 +37,7 @@ export function useAppPluginViews({
   const enabledSupportedPlugins = useMemo<DisplayPluginState[]>(() => {
     if (!pluginSettings) return []
     const disabledSet = new Set(pluginSettings.disabled)
+    const hiddenSet = new Set(pluginSettings.hidden ?? [])
     const metaById = new Map(pluginsMeta.map((plugin) => [plugin.id, plugin]))
 
     return pluginSettings.order
@@ -59,6 +65,7 @@ export function useAppPluginViews({
         }
         const status = providerStatuses[meta.id]
         if (status !== undefined) nextState.status = status
+        if (hiddenSet.has(id)) nextState.hiddenFromNav = true
         return nextState
       })
       .filter((plugin): plugin is DisplayPluginState => Boolean(plugin))
@@ -73,9 +80,8 @@ export function useAppPluginViews({
   )
 
   const navPlugins = useMemo<NavPlugin[]>(() => {
-    const hiddenSet = new Set(pluginSettings?.hidden ?? [])
     return enabledSupportedPlugins
-      .filter((plugin) => !hiddenSet.has(plugin.meta.id))
+      .filter((plugin) => !plugin.hiddenFromNav)
       .map((plugin) => ({
         id: plugin.meta.id,
         name: plugin.meta.name,
@@ -87,7 +93,7 @@ export function useAppPluginViews({
         supportMessage: plugin.meta.supportMessage,
         status: providerStatuses[plugin.meta.id],
       }))
-  }, [enabledSupportedPlugins, pluginSettings?.hidden, providerStatuses])
+  }, [enabledSupportedPlugins, providerStatuses])
 
   const hasResolvedViews = pluginSettings !== null && pluginsMeta.length > 0
 
