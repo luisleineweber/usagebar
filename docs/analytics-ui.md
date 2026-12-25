@@ -2,13 +2,14 @@
 
 `AnalyticsView` in `src/components/analytics` shows the reports of the Rust analytics engine. It is a desktop view for a window of its own. It also works at tray width, where the columns stack and tables keep only the selected measure.
 
-The view is not connected to the app yet. No IPC command returns these reports, and no production module imports the view.
+`src/pages/workspace/analytics.tsx` shows it in the workspace window. The data comes from the `get_usage_analytics` command.
 
 ## Data flow
 
 1. The caller holds one `AnalyticsQuery`: period, provider, model and project.
 2. Rust runs the queries for it and returns `AnalyticsData`. The types are in `src/lib/usage-analytics.ts`.
 3. The view shows the reports. Each filter, date range and drill-down calls `onQueryChange`. The caller then runs the new query.
+4. After a failed query, the last reports stay, and the filters return to the query of those reports.
 
 Rust owns every total. The view only sorts groups, puts day groups on a calendar and formats values. The one calculation is the percentage change between two totals.
 
@@ -44,10 +45,12 @@ Rust owns every total. The view only sorts groups, puts day groups on a calendar
 
 `BarChart` and `ActivityHeatmap` follow the hand-written SVG approach of `UsageReport` and add no dependency. Each chart is one tab stop with slider semantics. Arrow keys, Home and End move between days, and Escape closes the tooltip. The bar chart draws one path per series, so a range of several years stays small. Each chart has a table with exact values, built when the user opens it.
 
-## Integration work
+## History page in the tray
 
-- Add an IPC command that returns `AnalyticsData`, with a serde test against `src/test/analytics-reports.ts`.
-- Apply the filters to the rows before the query. Drop `periodTotalTokens` when a model or project filter is active, as `filterUsageHistory` does.
-- Send complete custom ranges, such as the last 7 full days and the 7 days before, when a percentage change should appear.
-- Add account names to limit labels when a provider has several accounts.
-- Open the view in its own window and decide what replaces `UsageReport`.
+The tray keeps `UsageReport` on its History page, because the analytics view does not replace these parts:
+
+- the periods "This week" and "This month",
+- the editor for model prices, and costs that use those prices,
+- the names of the data sources.
+
+The History page has a button that opens the analytics view.

@@ -1,6 +1,6 @@
 # Agent monitor UI
 
-These components show local Claude Code and Codex sessions. They take data and callbacks as props. No route, Tauri command, hook, or setting uses them yet.
+These components show local Claude Code and Codex sessions. They take data and callbacks as props. `src/pages/workspace/agents.tsx` shows the full view and the hook setup in the workspace window. `src/components/app/app-content.tsx` shows the tray block.
 
 | Module                    | Purpose                                                            |
 | ------------------------- | ------------------------------------------------------------------ |
@@ -48,12 +48,10 @@ Duration is the time from the first `SessionStart` to now, or to the last event 
 
 `workingDirectory` is a raw path. The components never show it.
 
-## Integration
+## Data flow
 
-1. Send the full `Session` fields to the UI. `Session::ui_session` maps approval and input to the same `waiting` status, so it is not sufficient here.
-2. Map load results to `AgentMonitorData`. Use `off` only when no agent has consent. Do not map a read failure to an empty list.
-3. Pass a clock such as `useNowTicker`. Stop it while the view is hidden.
-4. Use one stale limit for the UI and Rust. The UI default is `DEFAULT_STALE_AFTER_MS`.
-5. Use `describeSummary` for the tray tooltip if the tray needs text.
-6. Connect `HookSetup` to consent, `hooks::configure`, and a status check. Report `incomplete` when consent and the installed hooks disagree.
-7. Keep `allowDirectory` false. The setup text says that full folder paths are never stored.
+- `src/hooks/workspace/use-agent-sessions.ts` maps the `get_agent_sessions` command to `AgentMonitorData`. A read failure is never an empty list.
+- `src/hooks/workspace/use-agent-hooks.ts` reads and changes the hooks. `set_agent_hooks` runs only after the user confirms the review step, for adding and for removing. After a failed change, the status is read again and the error stays.
+- The UI needs the full `Session` fields. `Session::ui_session` maps approval and input to the same `waiting` status, so it is not sufficient here.
+- Use one stale limit for the UI and Rust. The UI default is `DEFAULT_STALE_AFTER_MS`.
+- Keep `allowDirectory` false. The setup text says that full folder paths are never stored.

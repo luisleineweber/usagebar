@@ -1,17 +1,17 @@
 # Subscription UI
 
-These components show what subscriptions cost and whether they are used. They take data and callbacks as props. No route, Tauri command, or setting uses them yet. The Rust engine they describe is in `docs/subscriptions.md`.
+These components show what subscriptions cost and whether they are used. They take data and callbacks as props. `src/pages/workspace/subscriptions.tsx` connects them in the workspace window. The Rust engine they describe is in `docs/subscriptions.md`.
 
-| Module                              | Purpose                                                            |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `subscriptions-view`                | Recurring cost, cost by provider, renewals, unused, and the list   |
-| `subscription-detail`               | Price provenance, activity, usage figures, and price history       |
-| `plan-comparison`                   | Current plan against another plan of the same provider             |
-| `plan-form`                         | Manual subscriptions, alternative plans, edits, and price changes  |
-| `src/lib/subscription-contract`     | The JSON shape of the engine and the input of the missing commands |
-| `src/lib/subscription-presentation` | Money, reason, bound, and comparison text                          |
-| `src/lib/subscription-form`         | Input validation and save requests                                 |
-| `src/test/subscription-reports`     | Synthetic data for tests. Production code must not import it.      |
+| Module                              | Purpose                                                           |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| `subscriptions-view`                | Recurring cost, cost by provider, renewals, unused, and the list  |
+| `subscription-detail`               | Price provenance, activity, usage figures, and price history      |
+| `plan-comparison`                   | Current plan against another plan of the same provider            |
+| `plan-form`                         | Manual subscriptions, alternative plans, edits, and price changes |
+| `src/lib/subscription-contract`     | The JSON shape of the engine and the input of the commands        |
+| `src/lib/subscription-presentation` | Money, reason, bound, and comparison text                         |
+| `src/lib/subscription-form`         | Input validation and save requests                                |
+| `src/test/subscription-reports`     | Synthetic data for tests. Production code must not import it.     |
 
 ## Wording rules
 
@@ -26,14 +26,13 @@ These components show what subscriptions cost and whether they are used. They ta
 
 The engine reports no portfolio total. The view adds only the recorded charges, separately for each currency and billing cycle. It converts nothing and derives no combined monthly or yearly amount.
 
-## Integration
+## Data flow
 
-1. Merge the engine (`feature/subscription-engine`) and add commands that run on a worker. Test their serde output against `src/lib/subscription-contract`.
-2. Return each report as a `ReportResult`. Map the engine's `Err(reason)` to `unavailable` and a failed command to `error`. Use the current calendar month for the overview.
-3. Implement `onSave` for a `SaveRequest`: pass `amount` and `currency` to `Money::parse`, then save the plan, the price, and the subscription in this order. Make it one transaction, or keep the IDs so that a retry completes it. Reload the data before the promise resolves.
-4. Implement `onCompare` with `simulate_plan`, using the same period, rates, and stale age as the report.
-5. Fill `accounts` with provider instances and their display names, and `windows` with the window IDs, labels, units, and durations of the stored quota history. Without `windows`, limits cannot be entered.
-6. Add a route and navigation entry, and pass a clock such as `useNowTicker`.
+- `get_subscriptions` returns the subscriptions, plans, prices, accounts and windows. `src/hooks/workspace/use-subscriptions.ts` loads them again after each stored probe.
+- `onSave` sends one `SaveRequest` to `save_subscription`, then loads the data again. It rejects only when the save failed, which keeps the form open.
+- `onCompare` calls `compare_subscription_plan`.
+- After a failed refresh, the last data and an open form stay, and the page shows the error above them.
+- Without `windows`, limits cannot be entered.
 
 ## Limitations
 
