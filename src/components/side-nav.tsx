@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { BarChart3, Check, ChevronDown, ChevronUp, GripVertical, Settings } from "lucide-react"
+import {
+  AppWindow,
+  BarChart3,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
+  Settings,
+} from "lucide-react"
 import {
   DndContext,
   PointerSensor,
@@ -60,6 +68,7 @@ interface SideNavProps {
   plugins: NavPlugin[]
   showHistoryInBar?: boolean
   onOpenSettings?: () => void
+  onOpenWorkspace?: () => void
   onReorder?: (orderedIds: string[]) => void
   arrangeMode?: boolean
   onArrangeModeChange?: (enabled: boolean) => void
@@ -72,6 +81,7 @@ interface NavButtonProps {
   onContextMenu?: (e: React.MouseEvent) => void
   children: React.ReactNode
   "aria-label"?: string
+  title?: string
 }
 
 function NavButton({
@@ -80,6 +90,7 @@ function NavButton({
   onContextMenu,
   children,
   "aria-label": ariaLabel,
+  title,
 }: NavButtonProps) {
   return (
     <button
@@ -87,6 +98,7 @@ function NavButton({
       onClick={onClick}
       onContextMenu={onContextMenu}
       aria-label={ariaLabel}
+      title={title}
       aria-current={isActive ? "page" : undefined}
       className={cn(
         "relative flex h-11 shrink-0 items-center justify-center w-full px-2.5 transition-colors",
@@ -178,6 +190,7 @@ export function SideNav({
   plugins,
   showHistoryInBar = true,
   onOpenSettings,
+  onOpenWorkspace,
   onReorder,
   arrangeMode = false,
   onArrangeModeChange,
@@ -336,6 +349,14 @@ export function SideNav({
       ) : null}
 
       <div data-testid="side-nav-footer" className="mt-2 shrink-0 border-t border-border/70 pt-2">
+        <NavButton
+          isActive={false}
+          onClick={() => onOpenWorkspace?.()}
+          aria-label="Open workspace"
+          title="Open analytics, subscriptions, and agents in a window"
+        >
+          <AppWindow className="size-5" />
+        </NavButton>
         <NavButton isActive={false} onClick={() => onOpenSettings?.()} aria-label="Settings">
           <Settings className="size-6" />
         </NavButton>

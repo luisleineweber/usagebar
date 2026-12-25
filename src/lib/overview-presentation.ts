@@ -2,7 +2,12 @@ import type { StatusTone } from "@/components/ui/status-indicator"
 import type { DisplayPluginState } from "@/hooks/app/use-app-plugin-views"
 import type { DataProvenance, QuotaWindow } from "@/lib/domain"
 import { calculatePaceStatus } from "@/lib/pace-status"
-import { buildPaceDetailText, formatRunsOutText, getPaceStatusText } from "@/lib/pace-tooltip"
+import {
+  buildPaceDetailText,
+  calculateRunsOutMs,
+  formatRunsOutText,
+  getPaceStatusText,
+} from "@/lib/pace-tooltip"
 import type { MetricLine } from "@/lib/plugin-types"
 import { hasProviderStatusIssue, providerStatusLabel } from "@/lib/provider-status"
 import type { DisplayMode } from "@/lib/settings"
@@ -23,7 +28,7 @@ export type CapacityWindow = {
   resetPassed: boolean
   isExhausted: boolean
   /** Set when the current pace reaches the limit before the reset. */
-  risk: { runsOutText: string | null } | null
+  risk: { runsOutMs: number | null; runsOutText: string | null } | null
   paceMarker?: number
   /** null when there is no basis for a pace. */
   paceText: string | null
@@ -84,7 +89,10 @@ function toCapacityWindow(
   const elapsedMs = nowMs - (resetsAtMs - periodDurationMs)
   return {
     ...result,
-    risk: paceResult.status === "behind" ? { runsOutText: formatRunsOutText(context) } : null,
+    risk:
+      paceResult.status === "behind"
+        ? { runsOutMs: calculateRunsOutMs(context), runsOutText: formatRunsOutText(context) }
+        : null,
     paceMarker: paceResult.status === "on-track" ? undefined : (elapsedMs / periodDurationMs) * 100,
     paceText: [
       getPaceStatusText(paceResult.status),
@@ -147,6 +155,16 @@ function lastReset(windows: CapacityWindow[]): string | undefined {
   return resets.reduce((a, b) => (Date.parse(b!) > Date.parse(a!) ? b : a))
 }
 
+/** The limit that runs out first. Limits without a known time come last, in list order. */
+function firstAtRisk(windows: readonly CapacityWindow[]): CapacityWindow | undefined {
+  const runsOutMs = (item: CapacityWindow) => item.risk?.runsOutMs ?? Number.POSITIVE_INFINITY
+  return windows
+    .filter((item) => item.risk)
+    .reduce<
+      CapacityWindow | undefined
+    >((first, item) => (first && runsOutMs(first) <= runsOutMs(item) ? first : item), undefined)
+}
+
 function attentionFor(
   plugin: DisplayPluginState,
   capacity: ProviderCapacity,
@@ -180,7 +198,7 @@ function attentionFor(
       text: providerStatusLabel(plugin.status) ?? "Incident reported",
     }
   }
-  const atRisk = capacity.windows.find((item) => item.risk)
+  const atRisk = firstAtRisk(capacity.windows)
   if (!atRisk?.risk) return null
   const runsOut = atRisk.risk.runsOutText
   return {

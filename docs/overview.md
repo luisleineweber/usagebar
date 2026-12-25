@@ -6,7 +6,9 @@ available now? `src/pages/overview.tsx` composes these blocks in order:
 1. **Needs attention.** One line per provider: failed update, reached limit,
    incident or a pace that ends before the reset. It is absent when there is
    nothing to report. If every provider has reached a limit, one summary names
-   the earliest known reset.
+   the earliest known reset. If several limits of a provider are at risk, the
+   line names the one that runs out first. A limit without a known time comes
+   after every limit with one.
 2. **Recommendation.** Present only with a receipt from the Rust engine.
 3. **Capacity.** Pinned metrics, then the providers in the user's order.
 4. **Upcoming resets.** A collapsed schedule, present from two resets.
@@ -45,14 +47,19 @@ no ranking. Without a receipt there is no recommendation section. An unreadable
 receipt is an error, and a receipt older than its planning period is withdrawn.
 Each rejection reason has its own explanation.
 
-No command supplies the receipt yet. The integration must:
+## Data flow
 
-- return the receipt and recompute it after each probe and account change,
-- handle `onRecommendationHorizonChange`. For the rest of the day, the caller
-  supplies the end of the local day,
-- pass `accountLabels`, keyed by `providerInstanceKey`, to name accounts,
-- use window IDs that match the manifest labels when spaces and case are
-  ignored. Other IDs are shown as readable text.
+`src/hooks/app/use-tray-insights.ts` loads the receipt, the account names and the
+agent sessions. It loads only while the overview is open and the panel is
+visible. Events that arrive in the meantime cause one refresh on the next focus.
+
+- `get_recommendation` runs again after each stored probe. For the rest of the
+  day, the horizon ends at the next local midnight.
+- `accountLabels` comes from the managed account profiles, keyed by
+  `providerInstanceKey`.
+- A failed request shows its error. An older recommendation can stay below it.
+- Window IDs match the manifest labels when spaces and case are ignored. Other
+  IDs are shown as readable text.
 
 `src/test/overview-fixtures.ts` contains synthetic data for tests and previews.
 Production code must not import it.

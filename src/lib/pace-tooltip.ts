@@ -26,7 +26,8 @@ export function formatCompactDuration(deltaMs: number): string | null {
   return "<1m"
 }
 
-function getRunsOutDurationText({
+/** Time until the limit is reached. null when the pace does not reach it before the reset. */
+export function calculateRunsOutMs({
   paceResult,
   used,
   limit,
@@ -40,14 +41,19 @@ function getRunsOutDurationText({
   periodDurationMs: number
   resetsAtMs: number
   nowMs: number
-}): string | null {
+}): number | null {
   if (!paceResult || paceResult.status !== "behind") return null
   const rate = paceResult.projectedUsage / periodDurationMs
   if (rate <= 0) return null
   const etaMs = (limit - used) / rate
   const remainingMs = resetsAtMs - nowMs
   if (etaMs <= 0 || etaMs >= remainingMs) return null
-  return formatCompactDuration(etaMs)
+  return etaMs
+}
+
+function getRunsOutDurationText(context: Parameters<typeof calculateRunsOutMs>[0]): string | null {
+  const runsOutMs = calculateRunsOutMs(context)
+  return runsOutMs === null ? null : formatCompactDuration(runsOutMs)
 }
 
 /**

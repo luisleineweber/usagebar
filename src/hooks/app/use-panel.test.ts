@@ -502,8 +502,8 @@ describe("usePanel", () => {
   })
 
   it("keeps a minimum height for the nav icon stack", () => {
-    expect(panelMinHeightForNav()).toBe(144)
-    expect(panelMinHeightForNav(false)).toBe(100)
+    expect(panelMinHeightForNav()).toBe(188)
+    expect(panelMinHeightForNav(false)).toBe(144)
   })
 
   it("syncs the measured panel height back to Rust", async () => {

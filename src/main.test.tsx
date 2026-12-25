@@ -22,6 +22,10 @@ vi.mock("@/settings-window-app", () => ({
   SettingsWindowApp: () => "settings",
 }))
 
+vi.mock("@/workspace-window-app", () => ({
+  WorkspaceWindowApp: () => "workspace",
+}))
+
 describe("main", () => {
   it("mounts app", async () => {
     vi.resetModules()

@@ -1,9 +1,36 @@
-import React from "react";
+import React, { lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { error as logError, warn as logWarn } from "@tauri-apps/plugin-log";
 import { App } from "./App";
-import { SettingsWindowApp } from "./settings-window-app";
+import { LazyView } from "./components/lazy-view";
 import "./index.css";
+
+// The tray entry must not load the code of the other windows.
+const SettingsWindowApp = lazy(() =>
+  import("./settings-window-app").then((module) => ({ default: module.SettingsWindowApp })),
+);
+const WorkspaceWindowApp = lazy(() =>
+  import("./workspace-window-app").then((module) => ({ default: module.WorkspaceWindowApp })),
+);
+
+function WindowApp() {
+  switch (new URLSearchParams(window.location.search).get("window")) {
+    case "settings":
+      return (
+        <LazyView label="Settings">
+          <SettingsWindowApp />
+        </LazyView>
+      );
+    case "workspace":
+      return (
+        <LazyView label="Workspace">
+          <WorkspaceWindowApp />
+        </LazyView>
+      );
+    default:
+      return <App />;
+  }
+}
 
 // Forward console.error and console.warn to Tauri log file
 function stringify(arg: unknown): string {
@@ -36,10 +63,6 @@ document.addEventListener("contextmenu", (event) => event.preventDefault(), { ca
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    {new URLSearchParams(window.location.search).get("window") === "settings" ? (
-      <SettingsWindowApp />
-    ) : (
-      <App />
-    )}
+    <WindowApp />
   </React.StrictMode>,
 );

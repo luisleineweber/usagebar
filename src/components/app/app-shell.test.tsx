@@ -14,16 +14,16 @@ const {
   scrollRef,
   sideNavMock,
 } = vi.hoisted(() => ({
-    panelPlacementState: {
-      current: null as { movable: boolean; floating: boolean } | null,
-    },
-    scrollRef: { current: null as HTMLDivElement | null },
-    appContentMock: vi.fn(),
-    invokeMock: vi.fn(),
-    openSettingsWindowMock: vi.fn(),
-    panelFooterMock: vi.fn(),
-    sideNavMock: vi.fn(),
-  }))
+  panelPlacementState: {
+    current: null as { movable: boolean; floating: boolean } | null,
+  },
+  scrollRef: { current: null as HTMLDivElement | null },
+  appContentMock: vi.fn(),
+  invokeMock: vi.fn(),
+  openSettingsWindowMock: vi.fn(),
+  panelFooterMock: vi.fn(),
+  sideNavMock: vi.fn(),
+}))
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }))
 vi.mock("@/lib/settings-window", () => ({ openSettingsWindow: openSettingsWindowMock }))
@@ -58,12 +58,14 @@ vi.mock("@/hooks/app/use-panel-placement", () => ({
 vi.mock("@/components/side-nav", () => ({
   SideNav: (props: {
     onOpenSettings: () => void
+    onOpenWorkspace: () => void
     onOpenContextMenu: (event: MouseEvent, pluginId?: string) => void
   }) => {
     sideNavMock(props)
     return (
       <nav>
         <button onClick={props.onOpenSettings}>open-settings</button>
+        <button onClick={props.onOpenWorkspace}>open-workspace</button>
         <button onContextMenu={(event) => props.onOpenContextMenu(event, "codex")}>
           codex-context
         </button>
@@ -147,6 +149,22 @@ describe("AppShell", () => {
     openSettingsWindowMock.mockResolvedValue(undefined)
   })
 
+  it("opens the workspace window and passes on why it failed", async () => {
+    renderShell()
+    invokeMock.mockRejectedValueOnce("window creation failed")
+    fireEvent.click(screen.getByRole("button", { name: "open-workspace" }))
+    expect(invokeMock).toHaveBeenCalledWith("open_workspace_window", { view: "analytics" })
+    await waitFor(() =>
+      expect(appContentMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ workspaceError: "window creation failed" })
+      )
+    )
+    act(() => appContentMock.mock.lastCall?.[0].onDismissWorkspaceError())
+    expect(appContentMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspaceError: null })
+    )
+  })
+
   it("shows the move strip only when the panel is movable", () => {
     panelPlacementState.current = null
     renderShell()
@@ -174,7 +192,10 @@ describe("AppShell", () => {
 
   it("reports refresh failures to the footer instead of the last success", () => {
     renderShell({
-      displayPlugins: [plugin, { ...plugin, meta: { ...plugin.meta, id: "claude" }, error: "Nope" }],
+      displayPlugins: [
+        plugin,
+        { ...plugin, meta: { ...plugin.meta, id: "claude" }, error: "Nope" },
+      ],
     })
 
     expect(panelFooterMock).toHaveBeenLastCalledWith(
