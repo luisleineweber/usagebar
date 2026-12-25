@@ -5506,6 +5506,7 @@ dependencies = [
  "base64 0.22.1",
  "dirs 6.0.0",
  "fs4",
+ "jiff",
  "keyring",
  "log",
  "objc2",
