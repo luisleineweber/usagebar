@@ -1,8 +1,10 @@
 //! Local hook ingestion. The UI reads the same snapshot as the background hook.
 pub mod hooks;
+pub mod setup;
 mod storage;
 #[cfg(test)]
 mod tests;
+pub mod watch;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

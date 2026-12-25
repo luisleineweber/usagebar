@@ -15,7 +15,8 @@ fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid hook configuration")
 }
 
-pub fn configure(path: &Path, exe: &Path, agent: Agent, action: Action) -> io::Result<bool> {
+/// The group that UsageBar owns. Ownership means an exact match, nothing less.
+fn owned_group(exe: &Path, agent: Agent) -> io::Result<Value> {
     let binary = exe.to_str().ok_or_else(invalid)?.replace('\\', "/");
     if !exe.is_absolute()
         || !binary
@@ -24,20 +25,42 @@ pub fn configure(path: &Path, exe: &Path, agent: Agent, action: Action) -> io::R
     {
         return Err(invalid());
     }
-    let original = match fs::read(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-        other => Some(other?),
+    let arg = match agent {
+        Agent::ClaudeCode => "claude",
+        Agent::Codex => "codex",
     };
-    let mut doc: Value = serde_json::from_slice(original.as_deref().unwrap_or(b"{}"))?;
-    let root = doc.as_object_mut().ok_or_else(invalid)?;
-    if !root.contains_key("hooks") && action == Action::Uninstall {
-        return Ok(false);
+    let command = format!(r#""{binary}" --agent-hook {arg}"#);
+    Ok(json!({"hooks":[{"type":"command","command":command,"async":true,"timeout":3}]}))
+}
+
+fn events(agent: Agent) -> impl Iterator<Item = &'static str> {
+    let extra: &[&str] = match agent {
+        Agent::ClaudeCode => &["Notification", "StopFailure", "Interrupt"],
+        Agent::Codex => &["PostModelRequest"],
+    };
+    [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "PermissionRequest",
+        "SubagentStart",
+        "SubagentStop",
+        "Stop",
+        "SessionEnd",
+    ]
+    .into_iter()
+    .chain(extra.iter().copied())
+}
+
+fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        other => other.map(Some),
     }
-    let hooks = root
-        .entry("hooks")
-        .or_insert(json!({}))
-        .as_object_mut()
-        .ok_or_else(invalid)?;
+}
+
+fn check_groups(hooks: &serde_json::Map<String, Value>) -> io::Result<()> {
     for groups in hooks.values() {
         for group in groups.as_array().ok_or_else(invalid)? {
             let handlers = group
@@ -52,26 +75,49 @@ pub fn configure(path: &Path, exe: &Path, agent: Agent, action: Action) -> io::R
             }
         }
     }
-    let (arg, extra): (&str, &[&str]) = match agent {
-        Agent::ClaudeCode => ("claude", &["Notification", "StopFailure", "Interrupt"]),
-        Agent::Codex => ("codex", &["PostModelRequest"]),
+    Ok(())
+}
+
+/// How many of the expected events have the hook of UsageBar. Never changes the file.
+pub fn installed(path: &Path, exe: &Path, agent: Agent) -> io::Result<(usize, usize)> {
+    let group = owned_group(exe, agent)?;
+    let expected = events(agent).count();
+    let Some(bytes) = read(path)? else {
+        return Ok((0, expected));
     };
-    let group = json!({"hooks":[{"type":"command","command":format!(r#""{binary}" --agent-hook {arg}"#),"async":true,"timeout":3}]});
+    let doc: Value = serde_json::from_slice(&bytes)?;
+    let Some(hooks) = doc.as_object().ok_or_else(invalid)?.get("hooks") else {
+        return Ok((0, expected));
+    };
+    let hooks = hooks.as_object().ok_or_else(invalid)?;
+    check_groups(hooks)?;
+    let found = events(agent)
+        .filter(|name| {
+            hooks
+                .get(*name)
+                .and_then(Value::as_array)
+                .is_some_and(|groups| groups.contains(&group))
+        })
+        .count();
+    Ok((found, expected))
+}
+
+pub fn configure(path: &Path, exe: &Path, agent: Agent, action: Action) -> io::Result<bool> {
+    let group = owned_group(exe, agent)?;
+    let original = read(path)?;
+    let mut doc: Value = serde_json::from_slice(original.as_deref().unwrap_or(b"{}"))?;
+    let root = doc.as_object_mut().ok_or_else(invalid)?;
+    if !root.contains_key("hooks") && action == Action::Uninstall {
+        return Ok(false);
+    }
+    let hooks = root
+        .entry("hooks")
+        .or_insert(json!({}))
+        .as_object_mut()
+        .ok_or_else(invalid)?;
+    check_groups(hooks)?;
     let mut changed = false;
-    for &name in [
-        "SessionStart",
-        "UserPromptSubmit",
-        "PreToolUse",
-        "PostToolUse",
-        "PermissionRequest",
-        "SubagentStart",
-        "SubagentStop",
-        "Stop",
-        "SessionEnd",
-    ]
-    .iter()
-    .chain(extra)
-    {
+    for name in events(agent) {
         match action {
             Action::EnableWithConsent => {
                 let groups = hooks
